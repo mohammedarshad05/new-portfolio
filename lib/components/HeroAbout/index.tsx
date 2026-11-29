@@ -31,7 +31,7 @@ const CHIP_STAGGER = 0.06;
 export function HeroAbout() {
   const introComplete = useIntroComplete();
   const [heroVisible, setHeroVisible] = useState(false);
-  const videoRef = useRef<HTMLVideoElement>(null);
+  const aboutVideoRef = useRef<HTMLVideoElement>(null);
   const { ref: aboutRef, visible: aboutVisible } =
     useInViewFade<HTMLDivElement>();
   useEffect(() => {
@@ -40,16 +40,16 @@ export function HeroAbout() {
     return () => clearTimeout(timeout);
   }, [introComplete]);
 
-  const handleMouseEnter = () => {
-    if (videoRef.current) {
-      videoRef.current.currentTime = 0;
-      videoRef.current.play().catch(() => {});
+  const handleAboutMouseEnter = () => {
+    if (aboutVideoRef.current) {
+      aboutVideoRef.current.currentTime = 0;
+      aboutVideoRef.current.play().catch(() => {});
     }
   };
 
-  const handleMouseLeave = () => {
-    if (videoRef.current) {
-      videoRef.current.pause();
+  const handleAboutMouseLeave = () => {
+    if (aboutVideoRef.current) {
+      aboutVideoRef.current.pause();
     }
   };
 
@@ -70,8 +70,6 @@ export function HeroAbout() {
                 ease: [0.16, 1, 0.3, 1],
                 delay: 0.2,
               }}
-              onMouseEnter={handleMouseEnter}
-              onMouseLeave={handleMouseLeave}
             >
               <motion.div
                 className={styles.avatarFrameBacking}
@@ -87,25 +85,14 @@ export function HeroAbout() {
                   delay: 0.2,
                 }}
               />
-              <div className={styles.avatarMedia}>
-                <Image
-                  src="/me2.png"
-                  alt="Mohammed Arshad"
-                  width={630}
-                  height={848}
-                  className={styles.avatar}
-                  priority
-                />
-                <video
-                  ref={videoRef}
-                  src="/myvid.mp4"
-                  className={styles.avatarVideo}
-                  muted
-                  loop
-                  playsInline
-                  preload="metadata"
-                />
-              </div>
+              <Image
+                src="/me2.png"
+                alt="Mohammed Arshad"
+                width={630}
+                height={848}
+                className={styles.avatar}
+                priority
+              />
             </motion.div>
           </div>
         </div>
@@ -124,6 +111,8 @@ export function HeroAbout() {
             initial="hidden"
             whileInView="shown"
             viewport={{ once: false, amount: 0.3 }}
+            onMouseEnter={handleAboutMouseEnter}
+            onMouseLeave={handleAboutMouseLeave}
           >
             <motion.span
               className={styles.cardBacking}
@@ -142,6 +131,15 @@ export function HeroAbout() {
                 width={448}
                 height={594}
                 className={styles.cardImage}
+              />
+              <video
+                ref={aboutVideoRef}
+                src="/myvid.mp4"
+                className={styles.cardVideo}
+                muted
+                loop
+                playsInline
+                preload="metadata"
               />
             </div>
           </motion.div>
