@@ -1,18 +1,30 @@
 import type { Metadata } from "next";
-import { Syne, DM_Mono } from "next/font/google";
+import localFont from "next/font/local";
 import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 
-const syne = Syne({
+const syne = localFont({
+  src: "./fonts/Syne-Variable.woff2",
   variable: "--font-syne",
-  subsets: ["latin"],
+  display: "swap",
+  weight: "400 800",
 });
 
-const dmMono = DM_Mono({
+const dmMono = localFont({
+  src: [
+    {
+      path: "./fonts/DMMono-Regular.woff2",
+      weight: "400",
+      style: "normal",
+    },
+    {
+      path: "./fonts/DMMono-Medium.woff2",
+      weight: "500",
+      style: "normal",
+    },
+  ],
   variable: "--font-dm-mono",
-  subsets: ["latin"],
-  weight: ["300", "400", "500"],
-  style: ["normal", "italic"],
+  display: "swap",
 });
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://new-portfolio-taupe-rho.vercel.app";

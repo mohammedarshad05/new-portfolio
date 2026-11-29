@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import Image from "next/image";
 import Link from "next/link";
@@ -31,6 +31,7 @@ const CHIP_STAGGER = 0.06;
 export function HeroAbout() {
   const introComplete = useIntroComplete();
   const [heroVisible, setHeroVisible] = useState(false);
+  const videoRef = useRef<HTMLVideoElement>(null);
   const { ref: aboutRef, visible: aboutVisible } =
     useInViewFade<HTMLDivElement>();
   useEffect(() => {
@@ -38,6 +39,19 @@ export function HeroAbout() {
     const timeout = setTimeout(() => setHeroVisible(true), 100);
     return () => clearTimeout(timeout);
   }, [introComplete]);
+
+  const handleMouseEnter = () => {
+    if (videoRef.current) {
+      videoRef.current.currentTime = 0;
+      videoRef.current.play().catch(() => {});
+    }
+  };
+
+  const handleMouseLeave = () => {
+    if (videoRef.current) {
+      videoRef.current.pause();
+    }
+  };
 
   return (
     <>
@@ -56,6 +70,8 @@ export function HeroAbout() {
                 ease: [0.16, 1, 0.3, 1],
                 delay: 0.2,
               }}
+              onMouseEnter={handleMouseEnter}
+              onMouseLeave={handleMouseLeave}
             >
               <motion.div
                 className={styles.avatarFrameBacking}
@@ -71,14 +87,25 @@ export function HeroAbout() {
                   delay: 0.2,
                 }}
               />
-              <Image
-                src="/avat.png"
-                alt="Mohammed Arshad"
-                width={630}
-                height={848}
-                className={styles.avatar}
-                priority
-              />
+              <div className={styles.avatarMedia}>
+                <Image
+                  src="/me2.png"
+                  alt="Mohammed Arshad"
+                  width={630}
+                  height={848}
+                  className={styles.avatar}
+                  priority
+                />
+                <video
+                  ref={videoRef}
+                  src="/myvid.mp4"
+                  className={styles.avatarVideo}
+                  muted
+                  loop
+                  playsInline
+                  preload="metadata"
+                />
+              </div>
             </motion.div>
           </div>
         </div>
