@@ -31,6 +31,7 @@ const CHIP_STAGGER = 0.06;
 export function HeroAbout() {
   const introComplete = useIntroComplete();
   const [heroVisible, setHeroVisible] = useState(false);
+  const [isVideoPlaying, setIsVideoPlaying] = useState(false);
   const aboutVideoRef = useRef<HTMLVideoElement>(null);
   const { ref: aboutRef, visible: aboutVisible } =
     useInViewFade<HTMLDivElement>();
@@ -40,16 +41,38 @@ export function HeroAbout() {
     return () => clearTimeout(timeout);
   }, [introComplete]);
 
-  const handleAboutMouseEnter = () => {
+  const startAboutVideo = () => {
     if (aboutVideoRef.current) {
       aboutVideoRef.current.currentTime = 0;
       aboutVideoRef.current.play().catch(() => {});
+      setIsVideoPlaying(true);
     }
   };
 
-  const handleAboutMouseLeave = () => {
+  const stopAboutVideo = () => {
     if (aboutVideoRef.current) {
       aboutVideoRef.current.pause();
+      setIsVideoPlaying(false);
+    }
+  };
+
+  const handleAboutMouseEnter = () => {
+    startAboutVideo();
+  };
+
+  const handleAboutMouseLeave = () => {
+    stopAboutVideo();
+  };
+
+  const handleAboutClick = () => {
+    if (typeof window !== "undefined" && window.matchMedia("(hover: hover)").matches) {
+      if (!isVideoPlaying) startAboutVideo();
+      return;
+    }
+    if (isVideoPlaying) {
+      stopAboutVideo();
+    } else {
+      startAboutVideo();
     }
   };
 
@@ -107,40 +130,124 @@ export function HeroAbout() {
         </div>
         <div className={styles.grid}>
           <motion.div
-            className={styles.cardSlot}
+            className={styles.cardWrap}
             initial="hidden"
             whileInView="shown"
             viewport={{ once: false, amount: 0.3 }}
             onMouseEnter={handleAboutMouseEnter}
             onMouseLeave={handleAboutMouseLeave}
+            onClick={handleAboutClick}
           >
-            <motion.span
-              className={styles.cardBacking}
-              variants={{
-                hidden: { x: "-100%", transition: { duration: 0 } },
-                shown: {
-                  x: 0,
-                  transition: { duration: 1, ease: [0.65, 0, 0.35, 1], delay: 0.03 },
-                },
-              }}
-            />
-            <div className={styles.cardMat}>
-              <Image
-                src="/avat-cutout.png"
-                alt="Mohammed Arshad"
-                width={448}
-                height={594}
-                className={styles.cardImage}
+            <svg
+              className={styles.watchArrow}
+              viewBox="0 0 100 52"
+              fill="none"
+              aria-hidden="true"
+            >
+              <motion.path
+                d="M 92 25 C 74 3, 44 8, 22 34"
+                stroke="currentColor"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                variants={{
+                  hidden: { pathLength: 0, opacity: 0, transition: { duration: 0 } },
+                  shown: {
+                    pathLength: 1,
+                    opacity: 1,
+                    transition: {
+                      pathLength: { duration: 0.45, ease: [0.22, 1, 0.36, 1], delay: 0.9 },
+                      opacity: { duration: 0.1, delay: 0.9 },
+                    },
+                  },
+                }}
               />
-              <video
-                ref={aboutVideoRef}
-                src="/myvid.mp4"
-                className={styles.cardVideo}
-                muted
-                loop
-                playsInline
-                preload="metadata"
+              <motion.path
+                d="M 22 34 Q 21 26 24 19 M 22 34 Q 30 33 36 31"
+                stroke="currentColor"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                variants={{
+                  hidden: { pathLength: 0, opacity: 0, transition: { duration: 0 } },
+                  shown: {
+                    pathLength: 1,
+                    opacity: 1,
+                    transition: {
+                      pathLength: { duration: 0.22, ease: "easeOut", delay: 1.32 },
+                      opacity: { duration: 0.08, delay: 1.32 },
+                    },
+                  },
+                }}
               />
+            </svg>
+
+            <div className={styles.cardSlot}>
+              <motion.span
+                className={styles.cardBacking}
+                variants={{
+                  hidden: { x: "-100%", transition: { duration: 0 } },
+                  shown: {
+                    x: 0,
+                    transition: { duration: 1, ease: [0.65, 0, 0.35, 1], delay: 0.03 },
+                  },
+                }}
+              />
+              <div className={styles.cardMat}>
+                <Image
+                  src="/avat-cutout.png"
+                  alt="Mohammed Arshad"
+                  width={448}
+                  height={594}
+                  className={styles.cardImage}
+                />
+                <video
+                  ref={aboutVideoRef}
+                  src="/myvid.mp4"
+                  className={
+                    isVideoPlaying
+                      ? `${styles.cardVideo} ${styles.cardVideoPlaying}`
+                      : styles.cardVideo
+                  }
+                  muted
+                  loop
+                  playsInline
+                  preload="metadata"
+                />
+              </div>
+
+              <motion.div
+                className={styles.watchPillWrap}
+                variants={{
+                  hidden: { opacity: 0, scale: 0.85, y: -4, transition: { duration: 0 } },
+                  shown: {
+                    opacity: 1,
+                    scale: 1,
+                    y: 0,
+                    transition: { duration: 0.38, ease: [0.16, 1, 0.3, 1], delay: 1.45 },
+                  },
+                }}
+              >
+                <button
+                  type="button"
+                  className={
+                    isVideoPlaying
+                      ? `${styles.watchPill} ${styles.watchPillHidden}`
+                      : styles.watchPill
+                  }
+                  aria-label="Watch my video"
+                >
+                  <span>Watch my video</span>
+                  <svg
+                    width="8"
+                    height="9"
+                    viewBox="0 0 8 10"
+                    fill="currentColor"
+                    aria-hidden="true"
+                  >
+                    <polygon points="0,0.5 8,5 0,9.5" />
+                  </svg>
+                </button>
+              </motion.div>
             </div>
           </motion.div>
 
