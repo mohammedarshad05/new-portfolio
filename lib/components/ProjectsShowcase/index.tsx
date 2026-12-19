@@ -13,6 +13,7 @@ import {
 import { ThreeHangingTag } from "@/lib/components/HangingTag";
 import { projects } from "@/lib/data/projects";
 import { largeViewportHeight } from "@/lib/utils/viewport";
+import { ScrollScrubGif } from "./ScrollScrubGif";
 import styles from "./ProjectsShowcase.module.css";
 
 const SHOWCASE = projects.slice(0, 3);
@@ -147,16 +148,34 @@ export function ProjectsShowcase() {
                         className={styles.strip}
                         style={{ y: stripY, height: `${COUNT * 100}%` }}
                       >
-                        {SHOWCASE.map((p) => (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img
-                            key={p.id}
-                            src={p.gif ?? p.image}
-                            alt={p.title}
-                            loading="lazy"
-                            className={styles.shot}
-                          />
-                        ))}
+                        {SHOWCASE.map((p, i) => {
+                          const start = OPEN_END + i * STEP;
+                          const isLast = i === COUNT - 1;
+                          const end = isLast ? 1 : start + STEP * (1 - SLIDE);
+
+                          return p.gif ? (
+                            <ScrollScrubGif
+                              key={p.id}
+                              src={p.gif}
+                              fallbackSrc={p.image}
+                              alt={p.title}
+                              progress={scrollYProgress}
+                              start={start}
+                              end={end}
+                              wrapClassName={styles.shotWrap}
+                              mediaClassName={styles.shotMedia}
+                            />
+                          ) : (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              key={p.id}
+                              src={p.image}
+                              alt={p.title}
+                              loading="lazy"
+                              className={styles.shot}
+                            />
+                          );
+                        })}
                       </motion.div>
                     </motion.div>
                     <span className={styles.glare} />

@@ -23,6 +23,7 @@ export const projects: Project[] = [
     live: "https://noor-e-khaak.vercel.app/",
     github: null,
     image: "/noor-e-khaak.webp",
+    gif: "/gif/noor-e-khaak-cinematic-6sec.gif",
     featured: true,
   },
 ];
