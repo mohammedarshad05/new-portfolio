@@ -1,0 +1,193 @@
+"use client";
+
+import { Suspense, useCallback, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { ErrorBanners } from "@/lib/components/monitor/ErrorBanners";
+import { JobsTable } from "@/lib/components/monitor/JobsTable";
+import { MonitorHeader } from "@/lib/components/monitor/MonitorHeader";
+import { PipelineCard } from "@/lib/components/monitor/PipelineCard";
+import styles from "@/lib/components/monitor/Monitor.module.css";
+import type { JobsData, View } from "@/lib/monitor/types";
+
+const PAGE_SIZE = 25;
+
+const INITIAL_DATA: JobsData = {
+  error: null,
+  jobs: [],
+  filteredTotal: 0,
+  lastRun: null,
+  counts: { matched: 0, skipped: 0, unscored: 0, applied: 0, total: 0 },
+  scoredToday: 0,
+  scoreCap: 20,
+};
+
+function MonitorDashboardContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+
+  const rawView = searchParams.get("view");
+  const view: View =
+    rawView === "skipped" || rawView === "applied" || rawView === "all"
+      ? rawView
+      : "matched";
+  const page = Math.max(1, Number.parseInt(searchParams.get("page") ?? "1", 10) || 1);
+
+  const [data, setData] = useState<JobsData>(INITIAL_DATA);
+  const [loading, setLoading] = useState(true);
+  const [running, setRunning] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  const refreshJobs = useCallback(async (showSpinner = false) => {
+    if (showSpinner) setLoading(true);
+    try {
+      const res = await fetch(
+        `/api/monitor/jobs?view=${encodeURIComponent(view)}&page=${page}`,
+        { cache: "no-store" },
+      );
+      if (res.status === 401) {
+        router.replace("/monitor/login");
+        return;
+      }
+      const payload = (await res.json()) as JobsData;
+      setData(payload);
+    } catch {
+      setData((prev) => ({
+        ...prev,
+        error: "Unable to reach /api/monitor/jobs (Cloudflare Pages Functions active when deployed).",
+      }));
+    } finally {
+      setLoading(false);
+    }
+  }, [view, page, router]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`/api/monitor/jobs?view=${encodeURIComponent(view)}&page=${page}`, {
+      cache: "no-store",
+    })
+      .then(async (res) => {
+        if (cancelled) return;
+        if (res.status === 401) {
+          router.replace("/monitor/login");
+          return;
+        }
+        const payload = (await res.json()) as JobsData;
+        if (!cancelled) {
+          setData(payload);
+          setLoading(false);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setData((prev) => ({
+            ...prev,
+            error: "Unable to reach /api/monitor/jobs (Cloudflare Pages Functions active when deployed).",
+          }));
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [view, page, router]);
+
+  const handleRun = async () => {
+    setRunning(true);
+    setActionError(null);
+    try {
+      const res = await fetch("/api/monitor/discover", { method: "POST" });
+      if (res.status === 401) {
+        router.replace("/monitor/login");
+        return;
+      }
+      if (!res.ok) {
+        const err = (await res.json().catch(() => ({}))) as { error?: string };
+        setActionError(err.error ?? `Discovery failed (${res.status})`);
+      }
+      await refreshJobs(true);
+    } catch {
+      setActionError("Network error while running discovery.");
+    } finally {
+      setRunning(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    setLoggingOut(true);
+    try {
+      await fetch("/api/monitor/logout", { method: "POST" });
+    } finally {
+      router.replace("/monitor/login");
+    }
+  };
+
+  const handleToggleApplied = async (id: string, applied: boolean) => {
+    setActionError(null);
+    const res = await fetch("/api/monitor/applied", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, applied }),
+    });
+    if (res.status === 401) {
+      router.replace("/monitor/login");
+      return;
+    }
+    if (!res.ok) {
+      const err = (await res.json().catch(() => ({}))) as { error?: string };
+      setActionError(err.error ?? "Failed to update applied status.");
+      return;
+    }
+    await refreshJobs();
+  };
+
+  return (
+    <div className={styles.dashboard}>
+      <MonitorHeader
+        onRun={handleRun}
+        onLogout={handleLogout}
+        running={running}
+        loggingOut={loggingOut}
+      />
+
+      <ErrorBanners
+        dbError={actionError ?? data.error}
+        runErrors={data.lastRun?.errors ?? []}
+      />
+
+      <div className={styles.grid}>
+        <PipelineCard counts={data.counts} />
+      </div>
+
+      <JobsTable
+        jobs={data.jobs}
+        view={view}
+        page={page}
+        filteredTotal={data.filteredTotal}
+        pageSize={PAGE_SIZE}
+        counts={data.counts}
+        hasError={Boolean(data.error)}
+        lastCheckedAt={data.lastRun?.started_at ?? null}
+        scoredToday={data.scoredToday}
+        scoreCap={data.scoreCap}
+        loading={loading}
+        onToggleApplied={handleToggleApplied}
+      />
+    </div>
+  );
+}
+
+export default function MonitorPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className={styles.dashboard}>
+          <p className={styles.note}>Loading Monitor…</p>
+        </div>
+      }
+    >
+      <MonitorDashboardContent />
+    </Suspense>
+  );
+}
