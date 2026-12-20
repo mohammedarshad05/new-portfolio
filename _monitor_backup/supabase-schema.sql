@@ -63,3 +63,8 @@ alter table public.jobs enable row level security;
 alter table public.runs enable row level security;
 alter table public.applications enable row level security;
 alter table public.emails_sent enable row level security;
+
+-- Grant backend service_role full access to public schema tables
+grant usage on schema public to service_role;
+grant all on all tables in schema public to service_role;
+grant all on all sequences in schema public to service_role;

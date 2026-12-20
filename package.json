@@ -4,6 +4,8 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "dev:cf": "npx wrangler pages dev --proxy 3000 --compatibility-date=2026-12-16",
+    "preview:cf": "npx wrangler pages dev out --compatibility-date=2026-12-16",
     "build": "next build",
     "start": "next start",
     "lint": "eslint"
