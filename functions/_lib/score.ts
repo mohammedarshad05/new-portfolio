@@ -1,6 +1,11 @@
 import type { Env } from "./cf-types";
 import { db } from "./db";
-import { PROFILE, REQUIRE_CONTACT_EMAIL, SCORE_THRESHOLD } from "./profile";
+import {
+  PROFILE,
+  REQUIRE_CONTACT_EMAIL,
+  SCORE_THRESHOLD,
+  isLocationEligible,
+} from "./profile";
 import { notifyTelegramMatches, type MatchNotification } from "./telegram";
 
 const GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-2.5-flash"];
@@ -20,19 +25,28 @@ type JobRow = {
   contact_email: string | null;
 };
 
-type Verdict = { score: number; reason: string; contact_email: string | null };
+type Verdict = {
+  score: number;
+  reason: string;
+  contact_email: string | null;
+  pitch: string | null;
+};
 
 const SYSTEM = `You screen job listings for one candidate and return strict JSON.
 
 ${PROFILE}
 
-Score 0-100 how well the candidate fits the role's technical requirements. Judge ONLY the technical and stack side; ignore whether the job is remote, where it is based, time zones, visas and salary.
-- 80-100: primarily a frontend or React/Next.js/WordPress web role matching the candidate's stack and experience level.
-- 60-79: largely in the stack with minor gaps.
+Evaluate BOTH technical stack fit and work location eligibility:
+- If the job strictly requires local residency/work authorization (e.g. "US Only", "Canada Only", "Must be authorized to work in EU/UK") and does NOT mention visa sponsorship or relocation support, score it <= 25 and state that in "reason".
+- 80-100: open remotely to India/worldwide (or offers visa/relocation) AND strongly matches the candidate's React/Next.js/TypeScript/PHP/WordPress stack at early-to-mid level.
+- 60-79: eligible location/visa AND largely fits the stack with minor gaps.
 - 30-59: partial stack overlap or notably higher seniority.
-- 0-29: wrong stack, pure backend/AI/infra, or staff/principal level.
+- 0-29: wrong stack, pure backend/AI/infra, staff/principal level, or location-locked without visa sponsorship.
 
-Keep "reason" to 1 concise sentence (max 200 chars). Extract "contact_email" as a string if an application/recruiting email appears in the listing, or null.`;
+Fields to return:
+- "reason": 1 concise sentence explaining fit + location/visa note if relevant (max 200 chars).
+- "contact_email": application/recruiting email if present in the text, or null.
+- "pitch": if score >= 60, write a crisp 2-sentence tailored application pitch in first person ("I...") referencing the candidate's real stack relevant to this job (max 320 chars); otherwise null.`;
 
 const SCHEMA = {
   type: "OBJECT",
@@ -40,6 +54,7 @@ const SCHEMA = {
     score: { type: "INTEGER" },
     reason: { type: "STRING" },
     contact_email: { type: "STRING", nullable: true },
+    pitch: { type: "STRING", nullable: true },
   },
   required: ["score", "reason"],
 };
@@ -57,6 +72,10 @@ function parseVerdict(text: string): Verdict {
     contact_email:
       typeof raw.contact_email === "string" && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(raw.contact_email)
         ? raw.contact_email
+        : null,
+    pitch:
+      typeof raw.pitch === "string" && raw.pitch.trim().length > 0
+        ? raw.pitch.replace(/\s+/g, " ").trim().slice(0, 340)
         : null,
   };
 }
@@ -90,8 +109,8 @@ async function scoreWithGemini(env: Env, job: JobRow, onResponse: () => void): P
           generationConfig: {
             responseMimeType: "application/json",
             responseSchema: SCHEMA,
-            maxOutputTokens: 400,
-            temperature: 0.2,
+            maxOutputTokens: 550,
+            temperature: 0.25,
           },
         }),
         signal: AbortSignal.timeout(20_000),
@@ -164,10 +183,34 @@ export async function scorePending(env: Env) {
     .is("scored_at", null);
   if (REQUIRE_CONTACT_EMAIL) query = query.not("contact_email", "is", null);
 
-  const { data, error } = await query.order("discovered_at", { ascending: false }).limit(remaining);
+  const { data, error } = await query.order("discovered_at", { ascending: false }).limit(40);
   if (error) return { scored: 0, errors: [{ source: "scoring", message: error.message }] };
 
-  const jobs = (data ?? []) as JobRow[];
+  const allUnscored = (data ?? []) as JobRow[];
+  if (!allUnscored.length) return { scored: 0, errors };
+
+  const ineligibleIds: string[] = [];
+  const eligible: JobRow[] = [];
+  for (const job of allUnscored) {
+    if (isLocationEligible(job)) {
+      eligible.push(job);
+    } else {
+      ineligibleIds.push(job.id);
+    }
+  }
+
+  if (ineligibleIds.length > 0) {
+    await supabase
+      .from("jobs")
+      .update({
+        status: "skipped",
+        score: 0,
+        score_reason: "Skipped: location-restricted without visa sponsorship",
+      })
+      .in("id", ineligibleIds);
+  }
+
+  const jobs = eligible.slice(0, remaining);
   if (!jobs.length) return { scored: 0, errors };
 
   const claimedAt = new Date().toISOString();
@@ -209,6 +252,8 @@ export async function scorePending(env: Env) {
             url: job.url,
             score: v.score,
             reason: v.reason,
+            pitch: v.pitch,
+            contactEmail: job.contact_email ?? v.contact_email,
           });
         }
       } catch (e) {

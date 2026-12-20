@@ -8,6 +8,8 @@ export type MatchNotification = {
   url: string;
   score: number;
   reason: string;
+  pitch?: string | null;
+  contactEmail?: string | null;
 };
 
 function escapeHtml(text: string): string {
@@ -18,7 +20,7 @@ function escapeHtml(text: string): string {
 }
 
 /**
- * Sends a Telegram message with Open / Apply / Skip inline buttons for each matched job.
+ * Sends a Telegram alert with Open Job, Mark Applied, Skip buttons and a quick pitch.
  */
 export async function notifyTelegramMatches(
   env: Env,
@@ -36,12 +38,20 @@ export async function notifyTelegramMatches(
   for (const job of matches.slice(0, 4)) {
     const company = job.company ? ` @ <b>${escapeHtml(job.company)}</b>` : "";
     const location = job.location ? `\n📍 ${escapeHtml(job.location)}` : "";
-    const text = [
-      `🚀 <b>New Job Match (${job.score}/100)</b>`,
-      `<b>${escapeHtml(job.title)}</b>${company}${location}`,
-      "",
-      `💡 ${escapeHtml(job.reason)}`,
-    ].join("\n");
+    const emailLine = job.contactEmail
+      ? `\n✉️ <code>${escapeHtml(job.contactEmail)}</code>`
+      : "";
+    const pitchBlock = job.pitch
+      ? `\n\n📝 <b>Quick Pitch:</b>\n<i>${escapeHtml(job.pitch)}</i>`
+      : "";
+
+    const text =
+      [
+        `🚀 <b>New Job Match (${job.score}/100)</b>`,
+        `<b>${escapeHtml(job.title)}</b>${company}${location}${emailLine}`,
+        "",
+        `💡 ${escapeHtml(job.reason)}`,
+      ].join("\n") + pitchBlock;
 
     try {
       const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {

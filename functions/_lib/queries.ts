@@ -2,11 +2,17 @@ import type { Env } from "./cf-types";
 import { db } from "./db";
 import { SCORE_THRESHOLD } from "./profile";
 import { DAILY_SCORE_CAP, scoredToday } from "./score";
-import type { Job, JobCounts, JobsData, Run, View } from "./types";
+import type { Job, JobAnalytics, JobCounts, JobsData, Run, View } from "./types";
 
 export const PAGE_SIZE = 25;
 
 const NO_COUNTS: JobCounts = { matched: 0, skipped: 0, unscored: 0, applied: 0, total: 0 };
+
+const EMPTY_ANALYTICS: JobAnalytics = {
+  scoreBuckets: { high: 0, mid: 0, low: 0, unscored: 0 },
+  topSources: [],
+  dailyTrend: [],
+};
 
 const empty = (error: string): JobsData => ({
   error,
@@ -16,6 +22,7 @@ const empty = (error: string): JobsData => ({
   counts: NO_COUNTS,
   scoredToday: 0,
   scoreCap: DAILY_SCORE_CAP,
+  analytics: EMPTY_ANALYTICS,
 });
 
 export async function loadJobs(env: Env, view: View, page = 1): Promise<JobsData> {
@@ -47,7 +54,7 @@ export async function loadJobs(env: Env, view: View, page = 1): Promise<JobsData
         .select("id,kind,started_at,ok,found,inserted,errors")
         .order("started_at", { ascending: false })
         .limit(1),
-      supabase.from("jobs").select("status,score"),
+      supabase.from("jobs").select("status,score,source,discovered_at"),
       scoredToday(env).catch(() => 0),
     ]);
 
@@ -60,14 +67,57 @@ export async function loadJobs(env: Env, view: View, page = 1): Promise<JobsData
     if (error) return empty(error.message);
 
     const counts: JobCounts = { ...NO_COUNTS };
-    for (const r of (statuses.data ?? []) as { status: string; score: number | null }[]) {
+    const scoreBuckets = { high: 0, mid: 0, low: 0, unscored: 0 };
+    const sourceMap = new Map<string, number>();
+
+    // Last 7 days UTC trend buckets
+    const days: { key: string; label: string; discovered: number; matched: number }[] = [];
+    const dayIndex = new Map<string, number>();
+    const now = new Date();
+    for (let d = 6; d >= 0; d--) {
+      const dt = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - d));
+      const key = dt.toISOString().slice(0, 10);
+      const label = dt.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+      dayIndex.set(key, days.length);
+      days.push({ label, key, discovered: 0, matched: 0 });
+    }
+
+    for (const r of (statuses.data ?? []) as {
+      status: string;
+      score: number | null;
+      source: string;
+      discovered_at: string;
+    }[]) {
       counts.total++;
       if (r.status === "applied") counts.applied++;
       else if (r.status === "skipped") counts.skipped++;
       else if (r.score === null) counts.unscored++;
       else if (r.score >= SCORE_THRESHOLD) counts.matched++;
       else counts.skipped++;
+
+      if (r.score === null) scoreBuckets.unscored++;
+      else if (r.score >= 80) scoreBuckets.high++;
+      else if (r.score >= SCORE_THRESHOLD) scoreBuckets.mid++;
+      else scoreBuckets.low++;
+
+      if (r.source) {
+        sourceMap.set(r.source, (sourceMap.get(r.source) ?? 0) + 1);
+      }
+
+      const dayKey = (r.discovered_at ?? "").slice(0, 10);
+      const idx = dayIndex.get(dayKey);
+      if (idx !== undefined) {
+        days[idx].discovered++;
+        if (r.score !== null && r.score >= SCORE_THRESHOLD) {
+          days[idx].matched++;
+        }
+      }
     }
+
+    const topSources = [...sourceMap.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 5)
+      .map(([source, count]) => ({ source, count }));
 
     return {
       error: null,
@@ -77,6 +127,15 @@ export async function loadJobs(env: Env, view: View, page = 1): Promise<JobsData
       counts,
       scoredToday: scored,
       scoreCap: DAILY_SCORE_CAP,
+      analytics: {
+        scoreBuckets,
+        topSources,
+        dailyTrend: days.map(({ label, discovered, matched }) => ({
+          label,
+          discovered,
+          matched,
+        })),
+      },
     };
   } catch (e) {
     return empty(e instanceof Error ? e.message : "Failed to load");
