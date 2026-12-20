@@ -4,16 +4,21 @@ export const INCLUDE = [
   "front end",
   "full stack",
   "full-stack",
+  "fullstack",
+  "software developer",
+  "software engineer",
+  "web developer",
+  "ui engineer",
   "react",
   "next.js",
   "nextjs",
-  "vue",
-  "svelte",
   "typescript",
   "javascript",
-  "ui engineer",
-  "web developer",
+  "php",
+  "symfony",
   "wordpress",
+  "vue",
+  "svelte",
 ];
 
 export const INCLUDE_TAGS = [
@@ -22,12 +27,17 @@ export const INCLUDE_TAGS = [
   "front end",
   "full stack",
   "full-stack",
+  "fullstack",
   "react",
   "next.js",
   "nextjs",
+  "typescript",
+  "php",
+  "symfony",
+  "postgresql",
+  "wordpress",
   "vue",
   "svelte",
-  "wordpress",
 ];
 
 export const EXCLUDE_TITLE = [
@@ -129,11 +139,13 @@ export function isCandidate(job: {
 
 export const SCORE_THRESHOLD = 60;
 
-export const PROFILE = `Candidate: Mohammed Arshad, frontend-focused full stack software developer based in India.
-- Availability: Open to remote (India / Worldwide / Anywhere) OR relocating internationally ONLY if visa sponsorship / relocation support is offered.
-- Level: early-to-mid developer.
-- Core stack: React.js, Next.js, TypeScript, JavaScript, HTML, CSS, Tailwind CSS, PHP, WordPress (ACF Pro), Symfony, REST APIs, databases, GSAP.
-- Focus: Building modern, responsive, and user-friendly web applications, converting Figma designs to code, modular CMS/web components, and clean maintainable code.`;
+export const PROFILE = `Candidate: Mohammed Arshad, Full-Stack Software Developer based in India (Software Developer at ORO MEDIA LAB, 2025–Present).
+- Availability: Open to remote (India / Worldwide / Anywhere) OR international relocation with visa sponsorship.
+- Core Stack: React.js, Next.js 16 (App Router), TypeScript, Tailwind CSS, PHP 8, Symfony 8 (Doctrine ORM & DBAL), PostgreSQL (Neon / Supabase), MySQL, WordPress (ACF Pro), REST APIs, GSAP & Motion.
+- High-Impact Proof Points (only highlight what fits each role):
+  * System Design & Database Optimization: Normalized 6-entity PostgreSQL schemas, multi-row Doctrine DBAL batch ETL (scaled 33,688 models / 100k variants), N+1 elimination (37 -> 1 query), composite-indexed cursor pagination, and pg_trgm GIN search (~7ms via EXPLAIN ANALYZE) on his Resell platform.
+  * Production Client Engineering (ORO MEDIA LAB): Responsive Figma-to-code UIs, GSAP/Motion interactions, and WordPress + ACF Pro architectures.
+  * Serverless AI & Automation: Built his own AI Job Discovery & Telegram Monitor on Cloudflare Pages Functions + Supabase (RLS) + Google Gemini + Telegram webhooks.`;
 
 export const REQUIRE_CONTACT_EMAIL = false;
 

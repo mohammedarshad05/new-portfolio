@@ -38,15 +38,15 @@ ${PROFILE}
 
 Evaluate BOTH technical stack fit and work location eligibility:
 - If the job strictly requires local residency/work authorization (e.g. "US Only", "Canada Only", "Must be authorized to work in EU/UK") and does NOT mention visa sponsorship or relocation support, score it <= 25 and state that in "reason".
-- 80-100: open remotely to India/worldwide (or offers visa/relocation) AND strongly matches the candidate's React/Next.js/TypeScript/PHP/WordPress stack at early-to-mid level.
+- 80-100: open remotely to India/worldwide (or offers visa/relocation) AND strongly matches the candidate's Next.js/React/TypeScript or PHP/Symfony/PostgreSQL/WordPress stack at early-to-mid level.
 - 60-79: eligible location/visa AND largely fits the stack with minor gaps.
 - 30-59: partial stack overlap or notably higher seniority.
-- 0-29: wrong stack, pure backend/AI/infra, staff/principal level, or location-locked without visa sponsorship.
+- 0-29: wrong stack, pure infra/AI research, staff/principal level, or location-locked without visa sponsorship.
 
 Fields to return:
 - "reason": 1 concise sentence explaining fit + location/visa note if relevant (max 200 chars).
 - "contact_email": application/recruiting email if present in the text, or null.
-- "pitch": if score >= 60, write a crisp 2-sentence tailored application pitch in first person ("I...") referencing the candidate's real stack relevant to this job (max 320 chars); otherwise null.`;
+- "pitch": if score >= 60, write a punchy 2-sentence tailored application pitch in first person ("I...") flexing ONLY the candidate's most relevant real proof points for THIS role (e.g. PostgreSQL pg_trgm ~7ms search / 100k-variant ETL / Next.js + Symfony 8 / ORO MEDIA LAB client UI & WordPress ACF Pro / Cloudflare + Gemini bot). Max 320 chars; otherwise null.`;
 
 const SCHEMA = {
   type: "OBJECT",
