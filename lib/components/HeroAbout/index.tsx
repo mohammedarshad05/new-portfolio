@@ -13,17 +13,17 @@ import styles from "./HeroAbout.module.css";
 
 const TECHS = [
   { name: "React", icon: "⚛️" },
-  { name: "Next.js", icon: "N" },
+  { name: "Next.js 16", icon: "N" },
   { name: "TypeScript", icon: "TS" },
-  { name: "JavaScript", icon: "JS" },
-  { name: "PHP", icon: "🐘" },
-  { name: "WordPress", icon: "W" },
-  { name: "ACF Pro", icon: "⚙️" },
-  { name: "Symfony", icon: "S" },
   { name: "Tailwind CSS", icon: "~" },
-  { name: "REST APIs", icon: "⚡" },
-  { name: "Databases", icon: "🗄️" },
-  { name: "Git", icon: "⎇" },
+  { name: "PHP 8", icon: "🐘" },
+  { name: "Symfony 8", icon: "S" },
+  { name: "PostgreSQL", icon: "🗄️" },
+  { name: "Doctrine DBAL", icon: "⚙️" },
+  { name: "WordPress", icon: "W" },
+  { name: "ACF Pro", icon: "🧩" },
+  { name: "GSAP & Motion", icon: "✨" },
+  { name: "Supabase", icon: "⚡" },
 ];
 
 const CHIP_STAGGER = 0.06;

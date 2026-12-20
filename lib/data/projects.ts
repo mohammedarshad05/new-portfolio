@@ -30,26 +30,26 @@ export const projects: Project[] = [
 
 export const skills = [
   { name: "React", icon: "⚛️" },
-  { name: "Next.js", icon: "⬛" },
+  { name: "Next.js 16", icon: "⬛" },
   { name: "TypeScript", icon: "🔷" },
-  { name: "JavaScript", icon: "🟨" },
-  { name: "PHP", icon: "🐘" },
-  { name: "WordPress", icon: "🌐" },
-  { name: "ACF Pro", icon: "⚙️" },
-  { name: "Symfony", icon: "🎼" },
   { name: "Tailwind CSS", icon: "🌊" },
-  { name: "REST APIs", icon: "⚡" },
-  { name: "Databases", icon: "🗄️" },
-  { name: "Git", icon: "🔀" },
+  { name: "PHP 8", icon: "🐘" },
+  { name: "Symfony 8", icon: "🎼" },
+  { name: "PostgreSQL", icon: "🗄️" },
+  { name: "Doctrine DBAL", icon: "⚙️" },
+  { name: "WordPress", icon: "🌐" },
+  { name: "ACF Pro", icon: "🧩" },
+  { name: "GSAP & Motion", icon: "✨" },
+  { name: "Supabase", icon: "⚡" },
 ];
 
 export const toolbox = [
-  { label: "Frontend Development", icon: "⬜" },
-  { label: "Custom CMS Architecture", icon: "⚙️" },
-  { label: "ACF Pro Flexible Content", icon: "🧩" },
-  { label: "Responsive Design", icon: "📱" },
-  { label: "Performance & Clean Code", icon: "⚡" },
-  { label: "Full Stack Architecture", icon: "🧠" },
+  { label: "Next.js + Symfony Full-Stack", icon: "🧠" },
+  { label: "PostgreSQL Indexing & pg_trgm", icon: "🗄️" },
+  { label: "Batch ETL & N+1 Elimination", icon: "⚡" },
+  { label: "WordPress + ACF Pro CMS", icon: "⚙️" },
+  { label: "Figma-to-Code & GSAP Motion", icon: "✨" },
+  { label: "Cloudflare + Gemini AI Bots", icon: "🤖" },
 ];
 
 export const social = {
