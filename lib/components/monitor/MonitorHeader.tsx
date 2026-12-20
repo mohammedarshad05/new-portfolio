@@ -1,38 +1,75 @@
 "use client";
 
-import { StackButton } from "./StackButton";
-import styles from "./Monitor.module.css";
+import { LogOut, Play } from "lucide-react";
 
 type Props = {
   onRun: () => void;
   onLogout: () => void;
   running: boolean;
   loggingOut: boolean;
+  lastCheckedAt: string | null;
 };
 
-export function MonitorHeader({ onRun, onLogout, running, loggingOut }: Props) {
+function formatRelativeTime(iso: string | null): string {
+  if (!iso) return "Not scanned yet";
+  const diffMs = Date.now() - new Date(iso).getTime();
+  if (diffMs < 60_000) return "Just now";
+  const mins = Math.floor(diffMs / 60_000);
+  if (mins < 60) return `${mins} min${mins === 1 ? "" : "s"} ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs} hr${hrs === 1 ? "" : "s"} ago`;
+  const days = Math.floor(hrs / 24);
+  return `${days} day${days === 1 ? "" : "s"} ago`;
+}
+
+export function MonitorHeader({
+  onRun,
+  onLogout,
+  running,
+  loggingOut,
+  lastCheckedAt,
+}: Props) {
   return (
-    <header className={styles.header}>
-      <div>
-        <p className="section-label">Private</p>
-        <h1 className={styles.title}>
-          Monitor<span className="accent-dot">.</span>
+    <header className="mb-7 flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-col items-start">
+        <span className="inline-flex items-center gap-2 rounded-full border border-zinc-200 bg-white px-3 py-1 text-xs font-medium text-zinc-600 shadow-2xs">
+          <span className="h-2 w-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.7)]" />
+          <span>
+            Active · Last scan:{" "}
+            <strong className="font-semibold text-zinc-800">
+              {formatRelativeTime(lastCheckedAt)}
+            </strong>
+          </span>
+        </span>
+
+        <h1 className="mt-3 font-[var(--font-display)] text-[clamp(2.1rem,4.5vw,3rem)] leading-none font-extrabold tracking-tight text-[#07080f]">
+          Monitor<span className="text-[#F29A4A]">.</span>
         </h1>
+        <p className="mt-2 text-sm text-zinc-500">
+          Your personal job hunting bot, always on the lookout.
+        </p>
       </div>
-      <div className={styles.headerActions}>
-        <StackButton
-          label="Run"
-          pendingLabel="Running…"
-          pending={running}
+
+      <div className="flex flex-wrap items-center gap-3">
+        <button
+          type="button"
           onClick={onRun}
-        />
-        <StackButton
-          label="Log out"
-          pendingLabel="Logging out…"
-          pending={loggingOut}
-          light
+          disabled={running}
+          className="inline-flex items-center gap-2 rounded-full bg-[#F29A4A] px-5 py-2.5 font-[var(--font-display)] text-sm font-bold text-[#07080f] shadow-[0_4px_14px_rgba(242,154,74,0.35)] transition-all hover:-translate-y-0.5 hover:bg-[#eb8d36] disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          <Play size={14} fill="currentColor" aria-hidden="true" />
+          <span>{running ? "Scanning…" : "Run Scan"}</span>
+        </button>
+
+        <button
+          type="button"
           onClick={onLogout}
-        />
+          disabled={loggingOut}
+          className="inline-flex items-center gap-2 rounded-full border border-zinc-200 bg-white px-5 py-2.5 font-[var(--font-display)] text-sm font-semibold text-[#07080f] shadow-2xs transition-all hover:border-zinc-300 hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          <LogOut size={14} aria-hidden="true" />
+          <span>{loggingOut ? "Logging out…" : "Log Out"}</span>
+        </button>
       </div>
     </header>
   );

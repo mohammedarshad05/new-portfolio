@@ -6,7 +6,7 @@ import { ErrorBanners } from "@/lib/components/monitor/ErrorBanners";
 import { JobsTable } from "@/lib/components/monitor/JobsTable";
 import { MonitorHeader } from "@/lib/components/monitor/MonitorHeader";
 import { PipelineCard } from "@/lib/components/monitor/PipelineCard";
-import styles from "@/lib/components/monitor/Monitor.module.css";
+import { StatsGraphs } from "@/lib/components/monitor/StatsGraphs";
 import type { JobsData, View } from "@/lib/monitor/types";
 
 const PAGE_SIZE = 25;
@@ -20,6 +20,9 @@ const INITIAL_DATA: JobsData = {
   scoredToday: 0,
   scoreCap: 20,
 };
+
+const LOCAL_FUNCTIONS_HINT =
+  "Cloudflare Functions (/api/monitor/*) aren't active in 'next dev'. Run 'npm run dev:cf' to test locally with live Supabase data, or deploy to mdarshad.pages.dev.";
 
 function MonitorDashboardContent() {
   const router = useRouter();
@@ -38,28 +41,32 @@ function MonitorDashboardContent() {
   const [loggingOut, setLoggingOut] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
-  const refreshJobs = useCallback(async (showSpinner = false) => {
-    if (showSpinner) setLoading(true);
-    try {
-      const res = await fetch(
-        `/api/monitor/jobs?view=${encodeURIComponent(view)}&page=${page}`,
-        { cache: "no-store" },
-      );
-      if (res.status === 401) {
-        router.replace("/monitor/login");
-        return;
+  const refreshJobs = useCallback(
+    async (showSpinner = false) => {
+      if (showSpinner) setLoading(true);
+      try {
+        const res = await fetch(
+          `/api/monitor/jobs?view=${encodeURIComponent(view)}&page=${page}`,
+          { cache: "no-store" },
+        );
+        if (res.status === 401) {
+          router.replace("/monitor/login");
+          return;
+        }
+        if (res.status === 404) {
+          setData((prev) => ({ ...prev, error: LOCAL_FUNCTIONS_HINT }));
+          return;
+        }
+        const payload = (await res.json()) as JobsData;
+        setData(payload);
+      } catch {
+        setData((prev) => ({ ...prev, error: LOCAL_FUNCTIONS_HINT }));
+      } finally {
+        setLoading(false);
       }
-      const payload = (await res.json()) as JobsData;
-      setData(payload);
-    } catch {
-      setData((prev) => ({
-        ...prev,
-        error: "Unable to reach /api/monitor/jobs (Cloudflare Pages Functions active when deployed).",
-      }));
-    } finally {
-      setLoading(false);
-    }
-  }, [view, page, router]);
+    },
+    [view, page, router],
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -72,6 +79,13 @@ function MonitorDashboardContent() {
           router.replace("/monitor/login");
           return;
         }
+        if (res.status === 404) {
+          if (!cancelled) {
+            setData((prev) => ({ ...prev, error: LOCAL_FUNCTIONS_HINT }));
+            setLoading(false);
+          }
+          return;
+        }
         const payload = (await res.json()) as JobsData;
         if (!cancelled) {
           setData(payload);
@@ -80,10 +94,7 @@ function MonitorDashboardContent() {
       })
       .catch(() => {
         if (!cancelled) {
-          setData((prev) => ({
-            ...prev,
-            error: "Unable to reach /api/monitor/jobs (Cloudflare Pages Functions active when deployed).",
-          }));
+          setData((prev) => ({ ...prev, error: LOCAL_FUNCTIONS_HINT }));
           setLoading(false);
         }
       });
@@ -100,6 +111,10 @@ function MonitorDashboardContent() {
       const res = await fetch("/api/monitor/discover", { method: "POST" });
       if (res.status === 401) {
         router.replace("/monitor/login");
+        return;
+      }
+      if (res.status === 404) {
+        setActionError(LOCAL_FUNCTIONS_HINT);
         return;
       }
       if (!res.ok) {
@@ -143,12 +158,13 @@ function MonitorDashboardContent() {
   };
 
   return (
-    <div className={styles.dashboard}>
+    <div className="w-full max-w-[1280px]">
       <MonitorHeader
         onRun={handleRun}
         onLogout={handleLogout}
         running={running}
         loggingOut={loggingOut}
+        lastCheckedAt={data.lastRun?.started_at ?? null}
       />
 
       <ErrorBanners
@@ -156,9 +172,14 @@ function MonitorDashboardContent() {
         runErrors={data.lastRun?.errors ?? []}
       />
 
-      <div className={styles.grid}>
-        <PipelineCard counts={data.counts} />
-      </div>
+      <PipelineCard counts={data.counts} />
+
+      <StatsGraphs
+        counts={data.counts}
+        analytics={data.analytics}
+        scoredToday={data.scoredToday}
+        scoreCap={data.scoreCap}
+      />
 
       <JobsTable
         jobs={data.jobs}
@@ -182,8 +203,8 @@ export default function MonitorPage() {
   return (
     <Suspense
       fallback={
-        <div className={styles.dashboard}>
-          <p className={styles.note}>Loading Monitor…</p>
+        <div className="w-full max-w-[1280px] py-12 text-center text-xs text-zinc-400">
+          Loading Monitor…
         </div>
       }
     >

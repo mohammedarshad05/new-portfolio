@@ -36,6 +36,12 @@ export type JobCounts = {
   total: number;
 };
 
+export type JobAnalytics = {
+  scoreBuckets: { high: number; mid: number; low: number; unscored: number };
+  topSources: { source: string; count: number }[];
+  dailyTrend: { label: string; discovered: number; matched: number }[];
+};
+
 export type JobsData = {
   error: string | null;
   jobs: Job[];
@@ -44,4 +50,5 @@ export type JobsData = {
   counts: JobCounts;
   scoredToday: number;
   scoreCap: number | null;
+  analytics?: JobAnalytics;
 };
