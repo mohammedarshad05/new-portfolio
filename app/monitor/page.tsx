@@ -7,7 +7,7 @@ import { JobsTable } from "@/lib/components/monitor/JobsTable";
 import { MonitorHeader } from "@/lib/components/monitor/MonitorHeader";
 import { PipelineCard } from "@/lib/components/monitor/PipelineCard";
 import { StatsGraphs } from "@/lib/components/monitor/StatsGraphs";
-import type { JobsData, View } from "@/lib/monitor/types";
+import type { HuntKind, JobsData, View } from "@/lib/monitor/types";
 
 const PAGE_SIZE = 25;
 
@@ -17,6 +17,7 @@ const INITIAL_DATA: JobsData = {
   filteredTotal: 0,
   lastRun: null,
   counts: { matched: 0, skipped: 0, unscored: 0, applied: 0, total: 0 },
+  kindSummary: { jobMatched: 0, freelanceMatched: 0 },
   scoredToday: 0,
   scoreCap: 20,
 };
@@ -28,6 +29,8 @@ function MonitorDashboardContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
+  const kind: HuntKind =
+    searchParams.get("kind") === "freelance" ? "freelance" : "job";
   const rawView = searchParams.get("view");
   const view: View =
     rawView === "skipped" || rawView === "applied" || rawView === "all"
@@ -46,7 +49,7 @@ function MonitorDashboardContent() {
       if (showSpinner) setLoading(true);
       try {
         const res = await fetch(
-          `/api/monitor/jobs?view=${encodeURIComponent(view)}&page=${page}`,
+          `/api/monitor/jobs?kind=${kind}&view=${encodeURIComponent(view)}&page=${page}`,
           { cache: "no-store" },
         );
         if (res.status === 401) {
@@ -65,14 +68,15 @@ function MonitorDashboardContent() {
         setLoading(false);
       }
     },
-    [view, page, router],
+    [kind, view, page, router],
   );
 
   useEffect(() => {
     let cancelled = false;
-    fetch(`/api/monitor/jobs?view=${encodeURIComponent(view)}&page=${page}`, {
-      cache: "no-store",
-    })
+    fetch(
+      `/api/monitor/jobs?kind=${kind}&view=${encodeURIComponent(view)}&page=${page}`,
+      { cache: "no-store" },
+    )
       .then(async (res) => {
         if (cancelled) return;
         if (res.status === 401) {
@@ -102,13 +106,17 @@ function MonitorDashboardContent() {
     return () => {
       cancelled = true;
     };
-  }, [view, page, router]);
+  }, [kind, view, page, router]);
 
   const handleRun = async () => {
     setRunning(true);
     setActionError(null);
     try {
-      const res = await fetch("/api/monitor/discover", { method: "POST" });
+      const res = await fetch("/api/monitor/discover", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ kind }),
+      });
       if (res.status === 401) {
         router.replace("/monitor/login");
         return;
@@ -160,6 +168,8 @@ function MonitorDashboardContent() {
   return (
     <div className="w-full max-w-[1280px]">
       <MonitorHeader
+        kind={kind}
+        kindSummary={data.kindSummary}
         onRun={handleRun}
         onLogout={handleLogout}
         running={running}
@@ -172,7 +182,7 @@ function MonitorDashboardContent() {
         runErrors={data.lastRun?.errors ?? []}
       />
 
-      <PipelineCard counts={data.counts} />
+      <PipelineCard counts={data.counts} kind={kind} />
 
       <StatsGraphs
         counts={data.counts}
@@ -182,6 +192,7 @@ function MonitorDashboardContent() {
       />
 
       <JobsTable
+        kind={kind}
         jobs={data.jobs}
         view={view}
         page={page}

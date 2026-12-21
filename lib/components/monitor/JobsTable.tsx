@@ -3,10 +3,11 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { BarChart2, Clock, ExternalLink, Filter, Mail, Search } from "lucide-react";
-import type { Job, JobCounts, View } from "@/lib/monitor/types";
+import type { HuntKind, Job, JobCounts, View } from "@/lib/monitor/types";
 import { AppliedToggle } from "./AppliedToggle";
 
 type Props = {
+  kind: HuntKind;
   jobs: Job[];
   view: View;
   page: number;
@@ -28,8 +29,9 @@ const TABS: { view: View; label: string }[] = [
   { view: "all", label: "All" },
 ];
 
-function href(view: View, page = 1) {
+function href(kind: HuntKind, view: View, page = 1) {
   const q = new URLSearchParams();
+  if (kind !== "job") q.set("kind", kind);
   if (view !== "matched") q.set("view", view);
   if (page > 1) q.set("page", String(page));
   const qs = q.toString();
@@ -48,6 +50,7 @@ function scoreBadgeStyle(score: number): string {
 }
 
 export function JobsTable({
+  kind,
   jobs,
   view,
   page,
@@ -88,12 +91,13 @@ export function JobsTable({
         return false;
       }
       if (!q) return true;
-      return `${j.title} ${j.company ?? ""} ${j.location ?? ""} ${j.source} ${j.score_reason ?? ""}`
+      return `${j.title} ${j.company ?? ""} ${j.location ?? ""} ${j.budget ?? ""} ${j.source} ${j.score_reason ?? ""}`
         .toLowerCase()
         .includes(q);
     });
   }, [jobs, query, sourceFilter]);
 
+  const isFreelance = kind === "freelance";
   const cap = scoreCap ?? 20;
   const pct = Math.round((scoredToday / cap) * 100);
   const pages = Math.max(1, Math.ceil(filteredTotal / pageSize));
@@ -108,7 +112,7 @@ export function JobsTable({
         <div className="flex items-center gap-2.5">
           <span className="h-5 w-1 rounded-full bg-[#F29A4A]" aria-hidden="true" />
           <h2 className="font-[var(--font-display)] text-lg font-extrabold text-[#07080f]">
-            Jobs
+            {isFreelance ? "Freelance Projects" : "Jobs"}
           </h2>
         </div>
 
@@ -123,8 +127,8 @@ export function JobsTable({
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search jobs…"
-              aria-label="Search jobs"
+              placeholder={isFreelance ? "Search projects…" : "Search jobs…"}
+              aria-label={isFreelance ? "Search projects" : "Search jobs"}
               className="w-52 rounded-full border border-zinc-200 bg-zinc-50/70 py-1.5 pr-4 pl-9 text-xs text-[#07080f] outline-none transition-colors focus:border-[#F29A4A] focus:bg-white focus-visible:outline-none sm:w-64"
             />
           </label>
@@ -162,7 +166,7 @@ export function JobsTable({
           return (
             <Link
               key={t.view}
-              href={href(t.view)}
+              href={href(kind, t.view)}
               className={
                 active
                   ? "rounded-full bg-[#07080f] px-4 py-1.5 text-xs font-semibold text-white transition-colors"
@@ -201,13 +205,17 @@ export function JobsTable({
 
       {/* Table */}
       {loading ? (
-        <p className="px-6 py-10 text-center text-xs text-zinc-400">Loading jobs…</p>
+        <p className="px-6 py-10 text-center text-xs text-zinc-400">
+          Loading {isFreelance ? "freelance projects" : "jobs"}…
+        </p>
       ) : !hasError && visibleJobs.length === 0 ? (
         <p className="px-6 py-10 text-center text-xs text-zinc-400">
           {query || sourceFilter !== "all"
-            ? "No jobs on this page match your filter."
+            ? "No items on this page match your filter."
             : view === "matched"
-              ? "No matches yet. Click Run Scan, or check the other tabs."
+              ? isFreelance
+                ? "No freelance matches yet. Click Run Scan, or check the All tab."
+                : "No matches yet. Click Run Scan, or check the other tabs."
               : "Nothing here."}
         </p>
       ) : (
@@ -215,10 +223,10 @@ export function JobsTable({
           <table className="w-full min-w-[820px] border-collapse text-left text-sm">
             <thead>
               <tr className="border-b border-zinc-100 text-[11px] font-semibold tracking-wider text-zinc-400 uppercase">
-                <th className="py-3 pr-4 pl-6">Role</th>
+                <th className="py-3 pr-4 pl-6">{isFreelance ? "Project" : "Role"}</th>
                 <th className="px-4 py-3">Score</th>
-                <th className="px-4 py-3">Company</th>
-                <th className="px-4 py-3">Location</th>
+                <th className="px-4 py-3">{isFreelance ? "Client" : "Company"}</th>
+                <th className="px-4 py-3">{isFreelance ? "Budget / Bids" : "Location"}</th>
                 <th className="px-4 py-3">Posted</th>
                 <th className="py-3 pr-6 pl-4 text-center">Applied</th>
               </tr>
@@ -276,10 +284,20 @@ export function JobsTable({
                     )}
                   </td>
                   <td className="px-4 py-3.5 text-zinc-700">{j.company ?? "—"}</td>
-                  <td className="max-w-[200px] px-4 py-3.5 text-xs text-zinc-500">
-                    <span className="block truncate" title={j.location ?? ""}>
-                      {j.location || "Worldwide"}
-                    </span>
+                  <td className="max-w-[220px] px-4 py-3.5 text-xs">
+                    {isFreelance ? (
+                      j.budget ? (
+                        <span className="inline-flex rounded-full bg-emerald-50 px-2.5 py-0.5 font-semibold text-emerald-700">
+                          {j.budget}
+                        </span>
+                      ) : (
+                        <span className="text-zinc-500">Contract</span>
+                      )
+                    ) : (
+                      <span className="block truncate text-zinc-500" title={j.location ?? ""}>
+                        {j.location || "Worldwide"}
+                      </span>
+                    )}
                   </td>
                   <td className="px-4 py-3.5 text-xs whitespace-nowrap text-zinc-500">
                     {new Date(j.posted_at ?? j.discovered_at).toLocaleDateString("en-GB")}
@@ -311,7 +329,7 @@ export function JobsTable({
           <div className="flex flex-wrap items-center gap-1.5">
             {current > 1 && (
               <Link
-                href={href(view, current - 1)}
+                href={href(kind, view, current - 1)}
                 className="rounded-full border border-zinc-200 px-3 py-1 text-xs font-medium text-zinc-600 hover:bg-zinc-50"
               >
                 ← Prev
@@ -323,7 +341,7 @@ export function JobsTable({
                   <span className="px-1 text-xs text-zinc-400">…</span>
                 )}
                 <Link
-                  href={href(view, n)}
+                  href={href(kind, view, n)}
                   aria-current={n === current ? "page" : undefined}
                   className={
                     n === current
@@ -337,7 +355,7 @@ export function JobsTable({
             ))}
             {current < pages && (
               <Link
-                href={href(view, current + 1)}
+                href={href(kind, view, current + 1)}
                 className="rounded-full border border-zinc-200 px-3 py-1 text-xs font-medium text-zinc-600 hover:bg-zinc-50"
               >
                 Next →
