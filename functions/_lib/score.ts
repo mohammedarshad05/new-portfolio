@@ -9,7 +9,7 @@ import {
 import { notifyTelegramMatches, type MatchNotification } from "./telegram";
 
 const GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-2.5-flash"];
-export const DAILY_SCORE_CAP: number | null = 40;
+export const DAILY_SCORE_CAP: number | null = 75;
 const CONCURRENCY = 4;
 const DESCRIPTION_LIMIT = 6000;
 
