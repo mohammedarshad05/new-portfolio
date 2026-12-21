@@ -19,9 +19,16 @@ import styles from "./ProjectsShowcase.module.css";
 const SHOWCASE = projects.slice(0, 3);
 const COUNT = SHOWCASE.length;
 
-const OPEN_END = 0.2;
-const STEP = (1 - OPEN_END) / COUNT;
-const SLIDE = 0.25;
+const OPEN_END = 0.16;
+const WEIGHTS = SHOWCASE.map((_, i) => (i === 1 ? 1.6 : 1));
+const TOTAL_WEIGHT = WEIGHTS.reduce((a, b) => a + b, 0);
+const RANGES = SHOWCASE.map((_, i) => {
+  const prev = WEIGHTS.slice(0, i).reduce((a, b) => a + b, 0);
+  return {
+    start: OPEN_END + (1 - OPEN_END) * (prev / TOTAL_WEIGHT),
+    end: OPEN_END + (1 - OPEN_END) * ((prev + WEIGHTS[i]) / TOTAL_WEIGHT),
+  };
+});
 
 const LID_START = -76;
 const LID_END = 8;
@@ -52,17 +59,6 @@ const cornerSegments = (side: "left" | "right") =>
 
 const EDGE_CORNERS = [...cornerSegments("left"), ...cornerSegments("right")];
 
-const stripOffset = (i: number) => `${(-i * 100) / COUNT}%`;
-
-const STRIP_INPUT: number[] = [];
-const STRIP_OUTPUT: string[] = [];
-SHOWCASE.forEach((_, i) => {
-  const start = OPEN_END + i * STEP;
-  const isLast = i === COUNT - 1;
-  STRIP_INPUT.push(start, isLast ? 1 : start + STEP * (1 - SLIDE));
-  STRIP_OUTPUT.push(stripOffset(i), stripOffset(i));
-});
-
 export function ProjectsShowcase() {
   const scrubRef = useRef<HTMLElement>(null);
   const [active, setActive] = useState(0);
@@ -91,11 +87,10 @@ export function ProjectsShowcase() {
   const glintPos = useTransform(scrollYProgress, [0, OPEN_END], ["15%", "85%"]);
   const screenOn = useTransform(scrollYProgress, [OPEN_END * 0.6, OPEN_END], [0, 1]);
   const captionOpacity = useTransform(scrollYProgress, [OPEN_END * 0.8, OPEN_END], [0, 1]);
-  const stripY = useTransform(scrollYProgress, STRIP_INPUT, STRIP_OUTPUT);
 
   useMotionValueEvent(scrollYProgress, "change", (v) => {
-    const index = Math.floor((v - OPEN_END + (STEP * SLIDE) / 2) / STEP);
-    setActive(Math.min(COUNT - 1, Math.max(0, index)));
+    const found = RANGES.findIndex((r) => v < r.end);
+    setActive(found === -1 ? COUNT - 1 : found);
   });
 
   const project = SHOWCASE[active];
@@ -105,7 +100,8 @@ export function ProjectsShowcase() {
     if (!el) return;
     const rect = el.getBoundingClientRect();
     const range = rect.height - largeViewportHeight();
-    const target = OPEN_END + i * STEP + STEP * 0.2;
+    const { start, end } = RANGES[i];
+    const target = start + (end - start) * 0.12;
     window.scrollTo({ top: window.scrollY + rect.top + range * target, behavior: "smooth" });
   };
 
@@ -144,39 +140,49 @@ export function ProjectsShowcase() {
                   <span className={styles.camera} />
                   <div className={styles.screen}>
                     <motion.div className={styles.screenContent} style={{ opacity: screenOn }}>
-                      <motion.div
-                        className={styles.strip}
-                        style={{ y: stripY, height: `${COUNT * 100}%` }}
-                      >
-                        {SHOWCASE.map((p, i) => {
-                          const start = OPEN_END + i * STEP;
-                          const isLast = i === COUNT - 1;
-                          const end = isLast ? 1 : start + STEP * (1 - SLIDE);
+                      {SHOWCASE.map((p, i) => {
+                        const { start, end } = RANGES[i];
+                        const isActive = i === active;
 
-                          return p.gif ? (
-                            <ScrollScrubGif
-                              key={p.id}
-                              src={p.gif}
-                              fallbackSrc={p.image}
-                              alt={p.title}
-                              progress={scrollYProgress}
-                              start={start}
-                              end={end}
-                              wrapClassName={styles.shotWrap}
-                              mediaClassName={styles.shotMedia}
-                            />
-                          ) : (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img
-                              key={p.id}
-                              src={p.image}
-                              alt={p.title}
-                              loading="lazy"
-                              className={styles.shot}
-                            />
-                          );
-                        })}
-                      </motion.div>
+                        return (
+                          <motion.div
+                            key={p.id}
+                            className={styles.shotLayer}
+                            initial={false}
+                            animate={{
+                              opacity: isActive ? 1 : 0,
+                              scale: isActive ? 1 : i < active ? 0.96 : 1.04,
+                              filter: isActive ? "blur(0px)" : "blur(8px)",
+                            }}
+                            transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
+                            style={{
+                              zIndex: isActive ? 2 : 1,
+                              pointerEvents: isActive ? "auto" : "none",
+                            }}
+                          >
+                            {p.gif ? (
+                              <ScrollScrubGif
+                                src={p.gif}
+                                fallbackSrc={p.image}
+                                alt={p.title}
+                                progress={scrollYProgress}
+                                start={start}
+                                end={end}
+                                wrapClassName={styles.shotWrap}
+                                mediaClassName={styles.shotMedia}
+                              />
+                            ) : (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={p.image}
+                                alt={p.title}
+                                loading="lazy"
+                                className={styles.shot}
+                              />
+                            )}
+                          </motion.div>
+                        );
+                      })}
                     </motion.div>
                     <span className={styles.glare} />
                   </div>
