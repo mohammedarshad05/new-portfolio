@@ -1,3 +1,5 @@
+export type HuntKind = "job" | "freelance";
+
 export type Job = {
   id: string;
   title: string;
@@ -6,6 +8,8 @@ export type Job = {
   remote: boolean | null;
   source: string;
   url: string;
+  kind: HuntKind;
+  budget: string | null;
   status: string;
   score: number | null;
   score_reason: string | null;
@@ -36,6 +40,11 @@ export type JobCounts = {
   total: number;
 };
 
+export type KindSummary = {
+  jobMatched: number;
+  freelanceMatched: number;
+};
+
 export type JobAnalytics = {
   scoreBuckets: { high: number; mid: number; low: number; unscored: number };
   topSources: { source: string; count: number }[];
@@ -48,6 +57,7 @@ export type JobsData = {
   filteredTotal: number;
   lastRun: Run | null;
   counts: JobCounts;
+  kindSummary?: KindSummary;
   scoredToday: number;
   scoreCap: number | null;
   analytics?: JobAnalytics;

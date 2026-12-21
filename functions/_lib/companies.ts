@@ -1,13 +1,5 @@
-export const GREENHOUSE = [
-  "gitlab",
-  "vercel",
-  "stripe",
-  "figma",
-  "cloudflare",
-  "webflow",
-  "mongodb",
-];
+export const GREENHOUSE = ["gitlab", "vercel", "stripe", "figma"];
 
-export const LEVER = ["spotify"];
+export const LEVER: string[] = [];
 
-export const ASHBY = ["supabase", "linear", "notion", "sanity"];
+export const ASHBY = ["supabase", "linear"];

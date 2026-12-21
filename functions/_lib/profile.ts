@@ -78,13 +78,22 @@ export const EXCLUDE_TITLE = [
   "android",
   "ios",
   "mobile",
+  "stage ",
+  "alternance",
+  "cdi ",
+  "cdd ",
+  "(m/w/d)",
+  "(f/m/d)",
+  "(w/m/d)",
+  "(h/f)",
+  "développeur",
 ];
 
 const OPEN_REGION_RE =
   /worldwide|anywhere|global|international|any ?location|all countries|remote\s*[-–—(]*\s*(anywhere|global|worldwide|india)|\bindia\b|\bbengaluru\b|\bbangalore\b|\bhyderabad\b|\bmumbai\b|\bpune\b|\bdelhi\b|\bchennai\b|\bapac\b|\bemea\b/i;
 
 const RESTRICTED_REGION_RE =
-  /\b(usa?|united states|u\.s\.a?\.?|north america|americas|canada|uk|united kingdom|great britain|england|europe|eu|germany|france|spain|italy|poland|netherlands|ireland|portugal|sweden|norway|denmark|finland|switzerland|austria|belgium|philippines|brazil|latam|latin america|argentina|mexico|colombia|chile|australia|new zealand|japan|china|korea|taiwan|israel|turkey|dubai|uae|singapore)\b|\bonly\b/i;
+  /\b(usa?|united states|u\.s\.a?\.?|north america|americas|canada|uk|united kingdom|great britain|england|europe|eu|germany|france|spain|italy|poland|netherlands|ireland|portugal|sweden|norway|denmark|finland|switzerland|austria|belgium|philippines|brazil|latam|latin america|argentina|mexico|colombia|chile|australia|new zealand|japan|china|korea|taiwan|israel|turkey|dubai|uae|singapore|paris|lyon|berlin|munich|hamburg|frankfurt|london|manchester|amsterdam|rotterdam|dublin|madrid|barcelona|lisbon|zurich|stockholm|oslo|copenhagen|helsinki|warsaw|prague|tokyo|sydney|melbourne|toronto|vancouver|montreal|new york|san francisco|los angeles|austin|seattle|chicago|boston)\b|\bonly\b/i;
 
 const VISA_POSITIVE_RE =
   /\bvisa\s*(sponsor(ship|ed|ing)?|support)\b|\bsponsor(ing|s|ship)?\s*(visa|relocation|work\s*permit)\b|\brelocation\s*(assist(ance)?|package|support|provided|offered)\b|\bwilling\s*to\s*(relocate|sponsor)\b/i;
@@ -97,26 +106,45 @@ const VISA_NEGATIVE_RE =
  * open worldwide/India/EMEA/APAC, OR explicitly mentions visa sponsorship / relocation support.
  */
 export function isLocationEligible(job: {
+  title?: string | null;
   location?: string | null;
   description?: string | null;
 }): boolean {
   const loc = (job.location ?? "").trim();
+  const title = (job.title ?? "").trim();
   const desc = job.description ?? "";
-  const combined = `${loc}\n${desc}`;
+  const combined = `${title}\n${loc}\n${desc}`;
+  const locOrTitle = `${loc} ${title}`.trim();
 
   const noVisaExplicit = VISA_NEGATIVE_RE.test(combined);
-  if (noVisaExplicit && RESTRICTED_REGION_RE.test(loc) && !OPEN_REGION_RE.test(loc)) {
+  if (noVisaExplicit && RESTRICTED_REGION_RE.test(locOrTitle) && !OPEN_REGION_RE.test(loc)) {
     return false;
   }
 
   const offersVisa = VISA_POSITIVE_RE.test(combined) && !noVisaExplicit;
   if (offersVisa) return true;
 
-  if (!loc) return true;
-  if (OPEN_REGION_RE.test(loc)) return true;
-  if (RESTRICTED_REGION_RE.test(loc)) return false;
+  if (!loc && !RESTRICTED_REGION_RE.test(title)) return true;
+  if (loc && OPEN_REGION_RE.test(loc)) return true;
+  if (RESTRICTED_REGION_RE.test(locOrTitle)) return false;
 
   return true;
+}
+
+const CONTRACT_HINT_RE =
+  /\b(freelance|freelancer|contractor|contract[- ]to[- ]hire|contract position|contract role|hourly|fixed[- ]price)\b/i;
+
+export function inferKind(job: {
+  title: string;
+  tags?: string[];
+  kind?: "job" | "freelance";
+}): "job" | "freelance" {
+  if (job.kind === "freelance") return "freelance";
+  const tagText = (job.tags ?? []).join(" ");
+  if (CONTRACT_HINT_RE.test(job.title) || CONTRACT_HINT_RE.test(tagText)) {
+    return "freelance";
+  }
+  return "job";
 }
 
 export function isCandidate(job: {
@@ -125,13 +153,25 @@ export function isCandidate(job: {
   remote?: boolean;
   location?: string;
   description?: string;
+  kind?: "job" | "freelance";
 }) {
   const title = job.title.toLowerCase();
   const tags = (job.tags ?? []).map((t) => t.toLowerCase());
 
   if (EXCLUDE_TITLE.some((k) => title.includes(k))) return false;
   if (/\blead(er)?\b/.test(title)) return false;
-  if (!isLocationEligible(job)) return false;
+
+  const kind = inferKind(job);
+  if (kind === "job" && !isLocationEligible(job)) return false;
+
+  if (kind === "freelance") {
+    // Allow any matching dev/web/CMS freelance brief even if title is "Build web dashboard" or "Fix WordPress site"
+    const text = `${title} ${(job.description ?? "").slice(0, 400).toLowerCase()}`;
+    if (INCLUDE.some((k) => text.includes(k))) return true;
+    return /\b(website|web app|landing page|dashboard|ecommerce|e-commerce|woocommerce|cms|api|bug fix)\b/i.test(
+      title,
+    );
+  }
 
   if (INCLUDE.some((k) => title.includes(k))) return true;
   return tags.some((t) => INCLUDE_TAGS.some((k) => t.includes(k)));
