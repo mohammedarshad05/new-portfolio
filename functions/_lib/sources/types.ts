@@ -11,6 +11,8 @@ export type RawJob = {
   description?: string;
   tags?: string[];
   posted_at?: string;
+  kind?: "job" | "freelance";
+  budget?: string;
 };
 
 export type SourceResult = RawJob[] | { jobs: RawJob[]; warnings: string[] };

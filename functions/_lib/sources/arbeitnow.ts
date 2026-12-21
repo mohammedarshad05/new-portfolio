@@ -17,16 +17,18 @@ export const arbeitnow: Source = {
     const data = await getJson<{ data: Item[] }>(
       "https://www.arbeitnow.com/api/job-board-api?page=1",
     );
-    return data.data.map((j) => ({
-      source: "arbeitnow",
-      url: j.url,
-      title: j.title,
-      company: j.company_name,
-      location: j.location,
-      remote: j.remote === true,
-      description: stripHtml(j.description ?? ""),
-      tags: j.tags ?? [],
-      posted_at: j.created_at ? new Date(j.created_at * 1000).toISOString() : undefined,
-    }));
+    return data.data
+      .filter((j) => j.remote === true)
+      .map((j) => ({
+        source: "arbeitnow",
+        url: j.url,
+        title: j.title,
+        company: j.company_name,
+        location: j.location,
+        remote: true,
+        description: stripHtml(j.description ?? ""),
+        tags: j.tags ?? [],
+        posted_at: j.created_at ? new Date(j.created_at * 1000).toISOString() : undefined,
+      }));
   },
 };
