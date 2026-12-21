@@ -36,7 +36,7 @@ export const projects: Project[] = [
     tech: ["Next.js", "TypeScript", "Symfony 8", "PostgreSQL", "Tailwind CSS"],
     live: "https://resell-ui.arshff005.workers.dev/",
     github: null,
-    image: "/gif/resell-web.gif",
+    image: "/resell-web.png",
     gif: "/gif/resell-web.gif",
     featured: true,
   },
