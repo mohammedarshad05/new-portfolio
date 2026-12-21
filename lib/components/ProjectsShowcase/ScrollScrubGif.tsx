@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { type MotionValue, useMotionValueEvent } from "framer-motion";
+import { type MotionValue, useMotionValueEvent, useSpring } from "framer-motion";
 import { type DecodedGif, decodeGifFrames } from "@/lib/utils/gifFrames";
 
 type Props = {
@@ -33,6 +33,12 @@ export function ScrollScrubGif({
   const decodedRef = useRef<DecodedGif | null>(null);
   const lastIndexRef = useRef<number>(-1);
   const [ready, setReady] = useState(false);
+
+  const smoothProgress = useSpring(progress, {
+    stiffness: 70,
+    damping: 24,
+    mass: 0.6,
+  });
 
   const drawForProgress = useCallback(
     (scrollValue: number) => {
@@ -82,7 +88,7 @@ export function ScrollScrubGif({
           canvas.height = decoded.height;
         }
 
-        drawForProgress(progress.get());
+        drawForProgress(smoothProgress.get());
         setReady(true);
       })
       .catch((err: unknown) => {
@@ -92,9 +98,9 @@ export function ScrollScrubGif({
     return () => {
       controller.abort();
     };
-  }, [src, progress, drawForProgress]);
+  }, [src, smoothProgress, drawForProgress]);
 
-  useMotionValueEvent(progress, "change", (latest) => {
+  useMotionValueEvent(smoothProgress, "change", (latest) => {
     drawForProgress(latest);
   });
 
