@@ -14,6 +14,8 @@ create table if not exists public.jobs (
   description text,
   tags text[] not null default '{}',
   contact_email text,
+  kind text not null default 'job',
+  budget text,
   status text not null default 'new',
   score integer,
   score_reason text,
@@ -24,7 +26,13 @@ create table if not exists public.jobs (
 );
 
 create index if not exists jobs_status_score_idx on public.jobs (status, score desc);
+create index if not exists jobs_kind_status_idx on public.jobs (kind, status, score desc);
 create index if not exists jobs_discovered_idx on public.jobs (discovered_at desc);
+
+-- If upgrading an existing database, run:
+-- alter table public.jobs add column if not exists kind text not null default 'job';
+-- alter table public.jobs add column if not exists budget text;
+-- create index if not exists jobs_kind_status_idx on public.jobs (kind, status, score desc);
 
 create table if not exists public.runs (
   id uuid primary key default gen_random_uuid(),
