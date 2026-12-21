@@ -2,7 +2,16 @@ import type { Env } from "./cf-types";
 import { db } from "./db";
 import { SCORE_THRESHOLD } from "./profile";
 import { DAILY_SCORE_CAP, scoredToday } from "./score";
-import type { Job, JobAnalytics, JobCounts, JobsData, Run, View } from "./types";
+import type {
+  HuntKind,
+  Job,
+  JobAnalytics,
+  JobCounts,
+  JobsData,
+  KindSummary,
+  Run,
+  View,
+} from "./types";
 
 export const PAGE_SIZE = 25;
 
@@ -20,12 +29,18 @@ const empty = (error: string): JobsData => ({
   filteredTotal: 0,
   lastRun: null,
   counts: NO_COUNTS,
+  kindSummary: { jobMatched: 0, freelanceMatched: 0 },
   scoredToday: 0,
   scoreCap: DAILY_SCORE_CAP,
   analytics: EMPTY_ANALYTICS,
 });
 
-export async function loadJobs(env: Env, view: View, page = 1): Promise<JobsData> {
+export async function loadJobs(
+  env: Env,
+  kind: HuntKind,
+  view: View,
+  page = 1,
+): Promise<JobsData> {
   try {
     const supabase = db(env);
 
@@ -33,9 +48,10 @@ export async function loadJobs(env: Env, view: View, page = 1): Promise<JobsData
       let q = supabase
         .from("jobs")
         .select(
-          "id,title,company,location,remote,source,url,status,score,score_reason,contact_email,posted_at,discovered_at",
+          "id,title,company,location,remote,source,url,kind,budget,status,score,score_reason,contact_email,posted_at,discovered_at",
           { count: "exact" },
         )
+        .eq("kind", kind)
         .order("score", { ascending: false, nullsFirst: false })
         .order("discovered_at", { ascending: false })
         .range((pageNo - 1) * PAGE_SIZE, pageNo * PAGE_SIZE - 1);
@@ -54,7 +70,7 @@ export async function loadJobs(env: Env, view: View, page = 1): Promise<JobsData
         .select("id,kind,started_at,ok,found,inserted,errors")
         .order("started_at", { ascending: false })
         .limit(1),
-      supabase.from("jobs").select("status,score,source,discovered_at"),
+      supabase.from("jobs").select("kind,status,score,source,discovered_at"),
       scoredToday(env).catch(() => 0),
     ]);
 
@@ -67,27 +83,43 @@ export async function loadJobs(env: Env, view: View, page = 1): Promise<JobsData
     if (error) return empty(error.message);
 
     const counts: JobCounts = { ...NO_COUNTS };
+    const kindSummary: KindSummary = { jobMatched: 0, freelanceMatched: 0 };
     const scoreBuckets = { high: 0, mid: 0, low: 0, unscored: 0 };
     const sourceMap = new Map<string, number>();
 
-    // Last 7 days UTC trend buckets
     const days: { key: string; label: string; discovered: number; matched: number }[] = [];
     const dayIndex = new Map<string, number>();
     const now = new Date();
     for (let d = 6; d >= 0; d--) {
-      const dt = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - d));
+      const dt = new Date(
+        Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - d),
+      );
       const key = dt.toISOString().slice(0, 10);
-      const label = dt.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+      const label = dt.toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+        timeZone: "UTC",
+      });
       dayIndex.set(key, days.length);
       days.push({ label, key, discovered: 0, matched: 0 });
     }
 
     for (const r of (statuses.data ?? []) as {
+      kind: string | null;
       status: string;
       score: number | null;
       source: string;
       discovered_at: string;
     }[]) {
+      const rowKind: HuntKind = r.kind === "freelance" ? "freelance" : "job";
+
+      if (r.status === "new" && r.score !== null && r.score >= SCORE_THRESHOLD) {
+        if (rowKind === "freelance") kindSummary.freelanceMatched++;
+        else kindSummary.jobMatched++;
+      }
+
+      if (rowKind !== kind) continue;
+
       counts.total++;
       if (r.status === "applied") counts.applied++;
       else if (r.status === "skipped") counts.skipped++;
@@ -125,6 +157,7 @@ export async function loadJobs(env: Env, view: View, page = 1): Promise<JobsData
       filteredTotal,
       lastRun: ((runs.data ?? [])[0] as Run | undefined) ?? null,
       counts,
+      kindSummary,
       scoredToday: scored,
       scoreCap: DAILY_SCORE_CAP,
       analytics: {
