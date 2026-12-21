@@ -6,6 +6,8 @@ export type MatchNotification = {
   company: string | null;
   location: string | null;
   url: string;
+  kind: "job" | "freelance";
+  budget?: string | null;
   score: number;
   reason: string;
   pitch?: string | null;
@@ -20,7 +22,7 @@ function escapeHtml(text: string): string {
 }
 
 /**
- * Sends a Telegram alert with Open Job, Mark Applied, Skip buttons and a quick pitch.
+ * Sends a Telegram alert with Open, Mark Applied, Skip buttons and a tailored pitch/proposal.
  */
 export async function notifyTelegramMatches(
   env: Env,
@@ -35,20 +37,32 @@ export async function notifyTelegramMatches(
   let sent = 0;
   let lastError: string | undefined;
 
-  for (const job of matches.slice(0, 4)) {
+  for (const job of matches.slice(0, 6)) {
+    const isFreelance = job.kind === "freelance";
+    const header = isFreelance
+      ? `⚡ <b>New Freelance Project (${job.score}/100)</b>`
+      : `🚀 <b>New Job Match (${job.score}/100)</b>`;
+
     const company = job.company ? ` @ <b>${escapeHtml(job.company)}</b>` : "";
-    const location = job.location ? `\n📍 ${escapeHtml(job.location)}` : "";
+    const metaLine = isFreelance
+      ? job.budget
+        ? `\n💰 ${escapeHtml(job.budget)}`
+        : "\n💼 Remote Contract"
+      : job.location
+        ? `\n📍 ${escapeHtml(job.location)}`
+        : "";
     const emailLine = job.contactEmail
       ? `\n✉️ <code>${escapeHtml(job.contactEmail)}</code>`
       : "";
+    const pitchLabel = isFreelance ? "Client Proposal" : "Quick Pitch";
     const pitchBlock = job.pitch
-      ? `\n\n📝 <b>Quick Pitch:</b>\n<i>${escapeHtml(job.pitch)}</i>`
+      ? `\n\n📝 <b>${pitchLabel}:</b>\n<i>${escapeHtml(job.pitch)}</i>`
       : "";
 
     const text =
       [
-        `🚀 <b>New Job Match (${job.score}/100)</b>`,
-        `<b>${escapeHtml(job.title)}</b>${company}${location}${emailLine}`,
+        header,
+        `<b>${escapeHtml(job.title)}</b>${company}${metaLine}${emailLine}`,
         "",
         `💡 ${escapeHtml(job.reason)}`,
       ].join("\n") + pitchBlock;
@@ -64,7 +78,7 @@ export async function notifyTelegramMatches(
           disable_web_page_preview: true,
           reply_markup: {
             inline_keyboard: [
-              [{ text: "🔗 Open Job", url: job.url }],
+              [{ text: isFreelance ? "🔗 Open Project" : "🔗 Open Job", url: job.url }],
               [
                 { text: "✅ Mark Applied", callback_data: `apply:${job.id}` },
                 { text: "⏭️ Skip", callback_data: `skip:${job.id}` },

@@ -4,15 +4,16 @@ import {
   PROFILE,
   REQUIRE_CONTACT_EMAIL,
   SCORE_THRESHOLD,
-  isLocationEligible,
+  isCandidate,
 } from "./profile";
 import { notifyTelegramMatches, type MatchNotification } from "./telegram";
 
 const GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-2.5-flash"];
-export const DAILY_SCORE_CAP: number | null = 20;
-const PER_RUN_LIMIT = 6;
-const CONCURRENCY = 3;
+export const DAILY_SCORE_CAP: number | null = 40;
+const CONCURRENCY = 4;
 const DESCRIPTION_LIMIT = 6000;
+
+export type ScanMode = "job" | "freelance" | "all";
 
 type JobRow = {
   id: string;
@@ -20,6 +21,8 @@ type JobRow = {
   company: string | null;
   location: string | null;
   url: string;
+  kind: "job" | "freelance" | null;
+  budget: string | null;
   description: string | null;
   tags: string[] | null;
   contact_email: string | null;
@@ -32,21 +35,29 @@ type Verdict = {
   pitch: string | null;
 };
 
-const SYSTEM = `You screen job listings for one candidate and return strict JSON.
+const SYSTEM = `You screen job and freelance project listings for one candidate and return strict JSON.
 
 ${PROFILE}
 
-Evaluate BOTH technical stack fit and work location eligibility:
-- If the job strictly requires local residency/work authorization (e.g. "US Only", "Canada Only", "Must be authorized to work in EU/UK") and does NOT mention visa sponsorship or relocation support, score it <= 25 and state that in "reason".
+Rules by listing type:
+1) If listing Type is "freelance":
+- Work is remote freelance/contract, so ignore country restrictions unless explicitly onsite-only.
+- 80-100: clear client scope matching React/Next.js/TypeScript, WordPress/ACF Pro, PHP/Symfony, or Figma-to-Code websites, with reasonable budget and not heavily oversaturated.
+- 60-79: good technical match with minor gaps or vague brief.
+- 0-59: unrelated tech stack (mobile-only/Python/ML/Java), spam/unclear scope, or absurdly tiny budget.
+- For "pitch" (when score >= 60): write a punchy 2-sentence ready-to-send CLIENT PROPOSAL ("Hi, ...") addressing their exact project and flexing the candidate's relevant proof (e.g. Figma-to-code client sites at ORO MEDIA LAB, WordPress/ACF Pro, or Next.js + PostgreSQL system performance). Max 340 chars.
+
+2) If listing Type is "job":
+- If it strictly requires local residency/work authorization (e.g. "US Only", "Canada Only", "Must be authorized to work in EU/UK") and does NOT mention visa sponsorship or relocation support, score it <= 25 and state that in "reason".
 - 80-100: open remotely to India/worldwide (or offers visa/relocation) AND strongly matches the candidate's Next.js/React/TypeScript or PHP/Symfony/PostgreSQL/WordPress stack at early-to-mid level.
 - 60-79: eligible location/visa AND largely fits the stack with minor gaps.
-- 30-59: partial stack overlap or notably higher seniority.
-- 0-29: wrong stack, pure infra/AI research, staff/principal level, or location-locked without visa sponsorship.
+- 0-59: partial/wrong stack, staff/principal level, or location-locked without visa sponsorship.
+- For "pitch" (when score >= 60): write a punchy 2-sentence tailored APPLICATION PITCH ("I...") flexing ONLY the candidate's most relevant real proof points for THIS role. Max 340 chars.
 
-Fields to return:
-- "reason": 1 concise sentence explaining fit + location/visa note if relevant (max 200 chars).
-- "contact_email": application/recruiting email if present in the text, or null.
-- "pitch": if score >= 60, write a punchy 2-sentence tailored application pitch in first person ("I...") flexing ONLY the candidate's most relevant real proof points for THIS role (e.g. PostgreSQL pg_trgm ~7ms search / 100k-variant ETL / Next.js + Symfony 8 / ORO MEDIA LAB client UI & WordPress ACF Pro / Cloudflare + Gemini bot). Max 320 chars; otherwise null.`;
+Always return:
+- "reason": 1 concise sentence explaining fit + location/budget note (max 200 chars).
+- "contact_email": recruiting/client email if present in text, or null.
+- "pitch": tailored pitch if score >= 60, else null.`;
 
 const SCHEMA = {
   type: "OBJECT",
@@ -75,7 +86,7 @@ function parseVerdict(text: string): Verdict {
         : null,
     pitch:
       typeof raw.pitch === "string" && raw.pitch.trim().length > 0
-        ? raw.pitch.replace(/\s+/g, " ").trim().slice(0, 340)
+        ? raw.pitch.replace(/\s+/g, " ").trim().slice(0, 360)
         : null,
   };
 }
@@ -84,10 +95,14 @@ async function scoreWithGemini(env: Env, job: JobRow, onResponse: () => void): P
   const key = env.GEMINI_API_KEY;
   if (!key) throw new Error("GEMINI_API_KEY not set");
 
+  const kind = job.kind === "freelance" ? "freelance" : "job";
   const listing = [
+    `Type: ${kind}`,
     `Title: ${job.title}`,
-    `Company: ${job.company ?? "unknown"}`,
-    `Location: ${job.location ?? "not stated"}`,
+    `Company/Client: ${job.company ?? "unknown"}`,
+    kind === "freelance"
+      ? `Budget/Terms: ${job.budget ?? "not specified"}`
+      : `Location: ${job.location ?? "not stated"}`,
     job.tags?.length ? `Tags: ${job.tags.join(", ")}` : "",
     "",
     (job.description ?? "").slice(0, DESCRIPTION_LIMIT),
@@ -151,7 +166,18 @@ export async function scoredToday(env: Env) {
   return count ?? 0;
 }
 
-export async function scorePending(env: Env) {
+function pickBalanced(freelance: JobRow[], fullTime: JobRow[], limit: number): JobRow[] {
+  const out: JobRow[] = [];
+  let fi = 0;
+  let ji = 0;
+  while (out.length < limit && (fi < freelance.length || ji < fullTime.length)) {
+    if (fi < freelance.length) out.push(freelance[fi++]);
+    if (out.length < limit && ji < fullTime.length) out.push(fullTime[ji++]);
+  }
+  return out;
+}
+
+export async function scorePending(env: Env, mode: ScanMode = "all") {
   const errors: { source: string; message: string }[] = [];
   if (!env.GEMINI_API_KEY) {
     return {
@@ -160,13 +186,14 @@ export async function scorePending(env: Env) {
     };
   }
 
+  const perRunLimit = mode === "all" ? 6 : 8;
   const supabase = db(env);
   let remaining: number;
   try {
     remaining =
       DAILY_SCORE_CAP === null
-        ? PER_RUN_LIMIT
-        : Math.min(PER_RUN_LIMIT, DAILY_SCORE_CAP - (await scoredToday(env)));
+        ? perRunLimit
+        : Math.min(perRunLimit, DAILY_SCORE_CAP - (await scoredToday(env)));
   } catch (e) {
     return {
       scored: 0,
@@ -175,27 +202,70 @@ export async function scorePending(env: Env) {
   }
   if (remaining <= 0) return { scored: 0, errors };
 
-  let query = supabase
-    .from("jobs")
-    .select("id,title,company,location,url,description,tags,contact_email")
-    .eq("status", "new")
-    .is("score", null)
-    .is("scored_at", null);
-  if (REQUIRE_CONTACT_EMAIL) query = query.not("contact_email", "is", null);
+  const fetchBucket = (kind: "job" | "freelance") => {
+    let q = supabase
+      .from("jobs")
+      .select("id,title,company,location,url,kind,budget,description,tags,contact_email")
+      .eq("kind", kind)
+      .eq("status", "new")
+      .is("score", null)
+      .is("scored_at", null);
+    if (REQUIRE_CONTACT_EMAIL) q = q.not("contact_email", "is", null);
+    return q.order("discovered_at", { ascending: false }).limit(30);
+  };
 
-  const { data, error } = await query.order("discovered_at", { ascending: false }).limit(40);
-  if (error) return { scored: 0, errors: [{ source: "scoring", message: error.message }] };
+  let rawFreelance: JobRow[] = [];
+  let rawJobs: JobRow[] = [];
 
-  const allUnscored = (data ?? []) as JobRow[];
-  if (!allUnscored.length) return { scored: 0, errors };
+  if (mode === "freelance") {
+    const res = await fetchBucket("freelance");
+    if (res.error) return { scored: 0, errors: [{ source: "scoring", message: res.error.message }] };
+    rawFreelance = (res.data ?? []) as JobRow[];
+  } else if (mode === "job") {
+    const res = await fetchBucket("job");
+    if (res.error) return { scored: 0, errors: [{ source: "scoring", message: res.error.message }] };
+    rawJobs = (res.data ?? []) as JobRow[];
+  } else {
+    const [fRes, jRes] = await Promise.all([fetchBucket("freelance"), fetchBucket("job")]);
+    if (fRes.error) return { scored: 0, errors: [{ source: "scoring", message: fRes.error.message }] };
+    if (jRes.error) return { scored: 0, errors: [{ source: "scoring", message: jRes.error.message }] };
+    rawFreelance = (fRes.data ?? []) as JobRow[];
+    rawJobs = (jRes.data ?? []) as JobRow[];
+  }
 
   const ineligibleIds: string[] = [];
-  const eligible: JobRow[] = [];
-  for (const job of allUnscored) {
-    if (isLocationEligible(job)) {
-      eligible.push(job);
+  const eligibleFreelance: JobRow[] = [];
+  const eligibleJobs: JobRow[] = [];
+
+  for (const row of rawFreelance) {
+    if (
+      isCandidate({
+        title: row.title,
+        tags: row.tags ?? [],
+        location: row.location ?? undefined,
+        description: row.description ?? undefined,
+        kind: "freelance",
+      })
+    ) {
+      eligibleFreelance.push(row);
     } else {
-      ineligibleIds.push(job.id);
+      ineligibleIds.push(row.id);
+    }
+  }
+
+  for (const row of rawJobs) {
+    if (
+      isCandidate({
+        title: row.title,
+        tags: row.tags ?? [],
+        location: row.location ?? undefined,
+        description: row.description ?? undefined,
+        kind: "job",
+      })
+    ) {
+      eligibleJobs.push(row);
+    } else {
+      ineligibleIds.push(row.id);
     }
   }
 
@@ -205,12 +275,18 @@ export async function scorePending(env: Env) {
       .update({
         status: "skipped",
         score: 0,
-        score_reason: "Skipped: location-restricted without visa sponsorship",
+        score_reason: "Skipped: location-restricted or outside target stack",
       })
       .in("id", ineligibleIds);
   }
 
-  const jobs = eligible.slice(0, remaining);
+  const jobs =
+    mode === "freelance"
+      ? eligibleFreelance.slice(0, remaining)
+      : mode === "job"
+        ? eligibleJobs.slice(0, remaining)
+        : pickBalanced(eligibleFreelance, eligibleJobs, remaining);
+
   if (!jobs.length) return { scored: 0, errors };
 
   const claimedAt = new Date().toISOString();
@@ -250,6 +326,8 @@ export async function scorePending(env: Env) {
             company: job.company,
             location: job.location,
             url: job.url,
+            kind: job.kind === "freelance" ? "freelance" : "job",
+            budget: job.budget,
             score: v.score,
             reason: v.reason,
             pitch: v.pitch,
