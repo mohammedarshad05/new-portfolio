@@ -8,9 +8,9 @@ import {
 } from "./profile";
 import { notifyTelegramMatches, type MatchNotification } from "./telegram";
 
-const GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-2.5-flash"];
+const GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-3.5-flash"];
 export const DAILY_SCORE_CAP: number | null = 75;
-const CONCURRENCY = 4;
+const CONCURRENCY = 6;
 const DESCRIPTION_LIMIT = 6000;
 
 export type ScanMode = "job" | "freelance" | "all";
@@ -91,7 +91,7 @@ function parseVerdict(text: string): Verdict {
   };
 }
 
-async function scoreWithGemini(env: Env, job: JobRow, onResponse: () => void): Promise<Verdict> {
+async function scoreWithGemini(env: Env, job: JobRow): Promise<Verdict> {
   const key = env.GEMINI_API_KEY;
   if (!key) throw new Error("GEMINI_API_KEY not set");
 
@@ -128,7 +128,7 @@ async function scoreWithGemini(env: Env, job: JobRow, onResponse: () => void): P
             temperature: 0.25,
           },
         }),
-        signal: AbortSignal.timeout(20_000),
+        signal: AbortSignal.timeout(12_000),
       },
     );
 
@@ -137,7 +137,6 @@ async function scoreWithGemini(env: Env, job: JobRow, onResponse: () => void): P
       continue;
     }
 
-    onResponse();
     const data = (await res.json()) as {
       candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[];
     };
@@ -175,6 +174,17 @@ function pickBalanced(freelance: JobRow[], fullTime: JobRow[], limit: number): J
     if (out.length < limit && ji < fullTime.length) out.push(fullTime[ji++]);
   }
   return out;
+}
+
+function hasMicroFixedBudget(budget: string): boolean {
+  if (!budget || /hourly|\/hr/i.test(budget)) return false;
+  const nums = [...budget.matchAll(/([$₹])\s*([\d,]+)/g)].map((m) => ({
+    currency: m[1],
+    amount: Number(m[2].replace(/,/g, "")),
+  }));
+  if (nums.length === 0) return false;
+  const top = nums[nums.length - 1];
+  return top.currency === "₹" ? top.amount > 0 && top.amount < 4000 : top.amount > 0 && top.amount < 50;
 }
 
 export async function scorePending(env: Env, mode: ScanMode = "all") {
@@ -238,7 +248,12 @@ export async function scorePending(env: Env, mode: ScanMode = "all") {
   const eligibleJobs: JobRow[] = [];
 
   for (const row of rawFreelance) {
+    const budget = row.budget ?? "";
+    const bidMatch = budget.match(/(\d+)\s+bids?/i);
+    const highBids = bidMatch ? Number(bidMatch[1]) > 120 : false;
     if (
+      !highBids &&
+      !hasMicroFixedBudget(budget) &&
       isCandidate({
         title: row.title,
         tags: row.tags ?? [],
@@ -306,9 +321,8 @@ export async function scorePending(env: Env, mode: ScanMode = "all") {
   async function worker() {
     while (next < jobs.length) {
       const job = jobs[next++];
-      let called = false;
       try {
-        const v = await scoreWithGemini(env, job, () => (called = true));
+        const v = await scoreWithGemini(env, job);
         const { error: upErr } = await supabase
           .from("jobs")
           .update({
@@ -336,7 +350,7 @@ export async function scorePending(env: Env, mode: ScanMode = "all") {
         }
       } catch (e) {
         const message = e instanceof Error ? e.message : String(e);
-        if (!called) await supabase.from("jobs").update({ scored_at: null }).eq("id", job.id);
+        await supabase.from("jobs").update({ scored_at: null }).eq("id", job.id);
         if (errors.length < 3) {
           errors.push({ source: "scoring", message: `${job.title}: ${message}` });
         }
