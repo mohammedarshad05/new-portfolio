@@ -78,6 +78,9 @@ export const EXCLUDE_TITLE = [
   "android",
   "ios",
   "mobile",
+  "senior",
+  "sr.",
+  "sr ",
   "stage ",
   "alternance",
   "cdi ",
@@ -93,7 +96,7 @@ const OPEN_REGION_RE =
   /worldwide|anywhere|global|international|any ?location|all countries|remote\s*[-–—(]*\s*(anywhere|global|worldwide|india)|\bindia\b|\bbengaluru\b|\bbangalore\b|\bhyderabad\b|\bmumbai\b|\bpune\b|\bdelhi\b|\bchennai\b|\bapac\b|\bemea\b/i;
 
 const RESTRICTED_REGION_RE =
-  /\b(usa?|united states|u\.s\.a?\.?|north america|americas|canada|uk|united kingdom|great britain|england|europe|eu|germany|france|spain|italy|poland|netherlands|ireland|portugal|sweden|norway|denmark|finland|switzerland|austria|belgium|philippines|brazil|latam|latin america|argentina|mexico|colombia|chile|australia|new zealand|japan|china|korea|taiwan|israel|turkey|dubai|uae|singapore|paris|lyon|berlin|munich|hamburg|frankfurt|london|manchester|amsterdam|rotterdam|dublin|madrid|barcelona|lisbon|zurich|stockholm|oslo|copenhagen|helsinki|warsaw|prague|tokyo|sydney|melbourne|toronto|vancouver|montreal|new york|san francisco|los angeles|austin|seattle|chicago|boston)\b|\bonly\b/i;
+  /\b(usa?|united states|u\.s\.a?\.?|north america|americas|canada|uk|united kingdom|great britain|england|europe|eu|germany|france|spain|italy|poland|netherlands|ireland|portugal|sweden|norway|denmark|finland|switzerland|austria|belgium|malaysia|philippines|brazil|latam|latin america|argentina|mexico|colombia|chile|australia|new zealand|japan|china|korea|taiwan|israel|turkey|dubai|uae|singapore|paris|lyon|berlin|munich|hamburg|frankfurt|london|manchester|amsterdam|rotterdam|dublin|madrid|barcelona|lisbon|zurich|stockholm|oslo|copenhagen|helsinki|warsaw|prague|tokyo|sydney|melbourne|toronto|vancouver|montreal|new york|nyc|soho|san francisco|los angeles|long beach|miami|austin|seattle|chicago|boston|atlanta|denver)\b|\bonly\b/i;
 
 const VISA_POSITIVE_RE =
   /\bvisa\s*(sponsor(ship|ed|ing)?|support)\b|\bsponsor(ing|s|ship)?\s*(visa|relocation|work\s*permit)\b|\brelocation\s*(assist(ance)?|package|support|provided|offered)\b|\bwilling\s*to\s*(relocate|sponsor)\b/i;
@@ -123,6 +126,10 @@ export function isLocationEligible(job: {
 
   const offersVisa = VISA_POSITIVE_RE.test(combined) && !noVisaExplicit;
   if (offersVisa) return true;
+
+  if (/\b(on-?site|hybrid)\b/i.test(locOrTitle) && !/\bremote\b/i.test(locOrTitle)) {
+    return false;
+  }
 
   if (!loc && !RESTRICTED_REGION_RE.test(title)) return true;
   if (loc && OPEN_REGION_RE.test(loc)) return true;

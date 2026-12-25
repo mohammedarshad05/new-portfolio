@@ -24,6 +24,15 @@ type FreelancerRes = {
 };
 
 const QUERIES = ["react", "wordpress", "php"];
+const MAX_BIDS = 120;
+
+function isMicroBudget(p: FreelancerProject): boolean {
+  if (p.type === "hourly") return false;
+  const max = p.budget?.maximum;
+  if (max == null || max <= 0) return false;
+  const code = (p.currency?.code ?? "USD").toUpperCase();
+  return code === "INR" ? max < 4000 : max < 50;
+}
 
 function formatBudget(p: FreelancerProject): string {
   const sign = p.currency?.sign ?? "$";
@@ -49,7 +58,7 @@ export const freelancer: Source = {
     const results = await Promise.allSettled(
       QUERIES.map((q) =>
         getJson<FreelancerRes>(
-          `https://www.freelancer.com/api/projects/0.1/projects/active/?query=${encodeURIComponent(q)}&languages[]=en&limit=15&full_description=true`,
+          `https://www.freelancer.com/api/projects/0.1/projects/active/?query=${encodeURIComponent(q)}&languages[]=en&limit=25&full_description=true`,
         ),
       ),
     );
@@ -68,6 +77,9 @@ export const freelancer: Source = {
         seen.add(p.id);
 
         if (p.deleted || p.nonpublic || p.local || !p.title || !p.seo_url) continue;
+        const bids = p.bid_stats?.bid_count;
+        if (typeof bids === "number" && bids > MAX_BIDS) continue;
+        if (isMicroBudget(p)) continue;
 
         const ts = p.submitdate ?? p.time_submitted;
         const country = p.currency?.country ? ` (${p.currency.country})` : "";
