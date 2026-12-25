@@ -18,10 +18,10 @@ export type RawJob = {
 export type SourceResult = RawJob[] | { jobs: RawJob[]; warnings: string[] };
 export type Source = { name: string; fetch: (env: Env) => Promise<SourceResult> };
 
-export async function getJson<T>(url: string, timeoutMs = 20_000): Promise<T> {
+export async function getJson<T>(url: string, timeoutMs = 6_500): Promise<T> {
   let lastError = "";
   for (let attempt = 0; attempt < 2; attempt++) {
-    if (attempt) await new Promise((r) => setTimeout(r, 800));
+    if (attempt) await new Promise((r) => setTimeout(r, 400));
     try {
       const res = await fetch(url, {
         headers: { "User-Agent": "mdarshad-portfolio-monitor (personal job search)" },

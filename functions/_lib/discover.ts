@@ -97,13 +97,28 @@ export async function runDiscovery(env: Env, mode: ScanMode = "all") {
       kind: inferKind(j),
       contact_email: extractEmail(j.description),
     }))
-    .filter((j) => !REQUIRE_CONTACT_EMAIL || j.contact_email);
+    .filter((j) => (mode === "all" || j.kind === mode) && (!REQUIRE_CONTACT_EMAIL || j.contact_email));
 
   const unique = [...new Map(normalized.map((j) => [j.url, j])).values()];
 
+  let toInsert = unique;
+  if (unique.length > 0 && unique.length <= 200) {
+    const { data: existing } = await supabase
+      .from("jobs")
+      .select("url")
+      .in(
+        "url",
+        unique.map((j) => j.url),
+      );
+    if (existing?.length) {
+      const seenUrls = new Set(existing.map((r) => r.url));
+      toInsert = unique.filter((j) => !seenUrls.has(j.url));
+    }
+  }
+
   let inserted = 0;
-  if (unique.length) {
-    const rows = unique.map((j) => ({ ...j, tags: j.tags ?? [] }));
+  if (toInsert.length) {
+    const rows = toInsert.map((j) => ({ ...j, tags: j.tags ?? [] }));
     const { data, error } = await supabase
       .from("jobs")
       .upsert(rows, { onConflict: "url", ignoreDuplicates: true })
