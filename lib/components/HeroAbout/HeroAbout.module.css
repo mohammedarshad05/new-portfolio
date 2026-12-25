@@ -187,6 +187,7 @@
   height: 100%;
   object-fit: cover;
   object-position: top;
+  filter: grayscale(100%) brightness(0.76) contrast(1.12);
 }
 
 .cardVideo {
