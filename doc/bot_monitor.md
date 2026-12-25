@@ -14,7 +14,7 @@ Your personal **Job Hunt + Freelance Hunt** automation system built into `mdarsh
 2. **Fetch Listings:** Cloudflare Pages Functions fetches open roles and freelance projects from free public APIs and company ATS boards.
 3. **Rule Filtering:** [profile.ts](../functions/_lib/profile.ts) immediately throws away unrelated stacks (Java/Python/Mobile/DevOps), senior leadership titles, and location-locked jobs (`US Only`, `Paris`, `Berlin`, `(m/w/d)`, etc.) unless they explicitly offer visa sponsorship or relocation.
 4. **Save Queue in Supabase:** Valid listings are deduplicated by `url` and saved into Supabase PostgreSQL (`jobs` table) with `score = null`.
-5. **AI Screening (Gemini):** [score.ts](../functions/_lib/score.ts) picks up to `8` unscored items per single-tab scan (or `6` balanced `job` + `freelance` items on automatic cron scans) and asks Gemini to grade fit (`0–100`), explain why, extract a contact email if present, and write a tailored pitch/proposal.
+5. **AI Screening (Gemini):** [score.ts](../functions/_lib/score.ts) picks up to `8` unscored items per single-tab/cron scan (default cron = `freelance` only; `?kind=all` scores `6` balanced `job` + `freelance` items) and asks Gemini to grade fit (`0–100`), explain why, extract a contact email if present, and write a tailored pitch/proposal.
 6. **Telegram Notification:** Any **new** item scored `>= 60` (`SCORE_THRESHOLD`) in that scan is sent to your Telegram bot (up to `6` alerts per scan) with **Open Job / Open Project**, **✅ Mark Applied**, and **⏭️ Skip** buttons.
 7. **Sync Actions:** Tapping **Mark Applied** or **Skip** in Telegram hits [webhook.ts](../functions/api/telegram/webhook.ts) and updates Supabase immediately—matching the checkbox in your `/monitor` dashboard.
 
@@ -27,7 +27,7 @@ Your personal **Job Hunt + Freelance Hunt** automation system built into `mdarsh
 | **Frontend Hosting** | Cloudflare Pages (Static export `out/`) | Portfolio + `/monitor` dashboard & login UI |
 | **Backend APIs** | Cloudflare Pages Functions (`functions/`) | Auth, scan runner, Supabase queries, Telegram webhook |
 | **Database** | Supabase PostgreSQL (RLS enabled) | Stores `jobs`, `runs`, `applications`, `emails_sent` |
-| **AI Scoring** | Google Gemini API (`gemini-3.5-flash-lite` → `3.5-flash` → `2.5-flash`) | Scores fit `0–100` & writes proposals/pitches |
+| **AI Scoring** | Google Gemini API (`gemini-3.5-flash-lite` → `3.5-flash`) | Scores fit `0–100` & writes proposals/pitches |
 | **Notifications** | Telegram Bot API + Webhook | Instant match alerts & one-tap status updates |
 | **Scheduler** | `cron-job.org` (free) or GitHub Actions | Triggers auto-scans without keeping your laptop on |
 
@@ -97,15 +97,16 @@ Includes **Remotive**, **RemoteOK**, **We Work Remotely**, **Hacker News**, **Hi
 ## 5. Filtering & AI Scoring Rules
 
 - **Allowed Stack (`INCLUDE` / `INCLUDE_TAGS`):** `frontend`, `front-end`, `full stack`, `software developer/engineer`, `web developer`, `ui engineer`, `react`, `next.js`, `typescript`, `javascript`, `php`, `symfony`, `postgresql`, `wordpress`, `vue`, `svelte`.
-- **Blocked Titles (`EXCLUDE_TITLE`):** `backend`-only, `devops`, `intern`/`internship`, `principal`, `staff engineer`, `director`, `vp`/`head`, `data engineer/scientist`, `ml`, `qa`, `designer`, `manager`, `sales`, `python`, `ruby`, `java`, `.net`, `golang`, `c++`, `shopify`, `mobile/ios/android`, plus non-English European onsite terms (`stage `, `alternance`, `cdi `, `cdd `, `(m/w/d)`, `(f/m/d)`, `(h/f)`, `développeur`).
+- **Blocked Titles (`EXCLUDE_TITLE`):** `backend`-only, `devops`, `intern`/`internship`, `senior`/`sr.`/`sr `, `principal`, `staff engineer`, `director`, `vp`/`head`, `data engineer/scientist`, `ml`, `qa`, `designer`, `manager`, `sales`, `python`, `ruby`, `java`, `.net`, `golang`, `c++`, `shopify`, `mobile/ios/android`, plus non-English European onsite terms (`stage `, `alternance`, `cdi `, `cdd `, `(m/w/d)`, `(f/m/d)`, `(h/f)`, `développeur`).
+- **Freelancer Quality Filter (`freelancer.ts` & `score.ts`):** Skips oversaturated Freelancer.com listings (`> 120` bids) and micro fixed-price budgets (`< $50` or `< ₹4,000`).
 - **Location / Visa Check (`isLocationEligible`):**
   - Accepts **India**, **Worldwide / Anywhere**, **APAC**, **EMEA**, remote roles without country lock, OR jobs explicitly offering **visa sponsorship / relocation**.
-  - Rejects region-locked roles (`US Only`, `Canada Only`, `EU`, `UK`, `Paris`, `Berlin`, `London`, `New York`, etc.) unless visa/relocation is offered.
+  - Rejects `On-site`/`Hybrid` (without `remote`) and region-locked roles (`US Only`, `Canada Only`, `EU`, `UK`, `Paris`, `Berlin`, `London`, `New York`, `NYC`, `Miami`, `Malaysia`, etc.) unless visa/relocation is offered.
 - **Scoring Caps (`functions/_lib/score.ts`):**
   - `SCORE_THRESHOLD = 60` (`>= 60` = Matched + Telegram alert; `< 60` = Skipped).
   - `DAILY_SCORE_CAP = 75` (resets at `00:00 UTC`).
   - `perRunLimit`: `8` items when scanning a single tab (`job` or `freelance`), `6` balanced items when scanning `"all"` via cron.
-  - `CONCURRENCY = 4` parallel Gemini calls per scan.
+  - `CONCURRENCY = 6` parallel Gemini calls per scan.
 
 ---
 
@@ -149,7 +150,7 @@ https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>/setWebhook?url=https://mdarshad
 ## 8. Auto-Scan Schedule (Every 30 Mins for 6 Hours — `cron-job.org`)
 
 Use free **cron-job.org** (recommended: exact timing, 0 GitHub permissions needed, easy On/Off toggle):
-- **URL:** `https://mdarshad.pages.dev/api/cron/discover` *(optional `?kind=freelance` or `?kind=job`; default scans both)*
+- **URL:** `https://mdarshad.pages.dev/api/cron/discover` *(defaults to `freelance` only; add `?kind=job` or `?kind=all` later if you want full-time jobs included automatically)*
 - **Schedule:** Custom cron `*/30 9-14 * * *` with Timezone **`Asia/Kolkata`** (runs every 30 minutes from **9:00 AM – 2:30 PM IST**, 12 runs/day = 6 hours)
 - **Request Method:** `GET`
 - **Custom Header:** Key = `Authorization` | Value = `Bearer <your-CRON_SECRET>`
