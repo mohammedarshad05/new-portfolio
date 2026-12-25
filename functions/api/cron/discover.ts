@@ -10,7 +10,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
 
   const kindParam = new URL(request.url).searchParams.get("kind");
   const mode: ScanMode =
-    kindParam === "freelance" ? "freelance" : kindParam === "job" ? "job" : "all";
+    kindParam === "all" ? "all" : kindParam === "job" ? "job" : "freelance";
 
   try {
     const result = await runDiscovery(env, mode);
