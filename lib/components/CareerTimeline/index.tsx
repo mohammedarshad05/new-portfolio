@@ -5,404 +5,524 @@ import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { ChevronDown } from "lucide-react";
 import { timelineMilestones } from "@/lib/data/timeline";
-import { TimelineCard } from "./TimelineCard";
+import styles from "./CareerTimeline.module.css";
+
+const WALK_END = 0.7;
+const THROW_END = 0.92;
+const STRIDE_COUNT = 6;
 
 export function CareerTimeline() {
-  const containerRef = useRef<HTMLElement>(null);
+  const ref = useRef<HTMLElement>(null);
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
-
     gsap.registerPlugin(ScrollTrigger);
+    const mm = gsap.matchMedia(ref);
 
-    const prefersReducedMotion = window.matchMedia(
-      "(prefers-reduced-motion: reduce)"
-    ).matches;
+    mm.add("(prefers-reduced-motion: no-preference)", () => {
+      const chapters = gsap.utils.toArray<HTMLElement>("[data-chapter]", ref.current);
 
-    // Scoped context for safe cleanup
-    const ctx = gsap.context(() => {
-      if (prefersReducedMotion) {
-        // Reduced motion: show full static state
-        gsap.set(".timeline-card-wrap", { opacity: 1, x: 0 });
-        gsap.set(".timeline-node", {
-          scale: 1,
-          opacity: 1,
-          borderColor: "#F29A4A",
-          boxShadow: "0 0 16px rgba(242, 154, 74, 0.6)",
-        });
-        gsap.set(".timeline-node-dot", {
-          backgroundColor: "#F29A4A",
-          scale: 1.25,
-        });
-        gsap.set(".timeline-progress-line", { scaleY: 1 });
-        gsap.set(".timeline-connector, .timeline-connector-mobile", {
-          opacity: 1,
-          scaleX: 1,
-        });
-        return;
-      }
+      const buildStories = () =>
+        chapters.map((el) => {
+          const q = gsap.utils.selector(el);
+          const runnerEl = el.querySelector<HTMLElement>("[data-runner]");
+          const tagEl = el.querySelector<HTMLElement>("[data-tag]");
+          const handEl = el.querySelector<HTMLElement>("[data-hand]");
+          const walkEl = el.querySelector<HTMLElement>("[data-walk]");
+          const throwEl = el.querySelector<HTMLElement>("[data-throw]");
+          const legBackEl = el.querySelector<HTMLElement>("[data-leg-back]");
+          const legFrontEl = el.querySelector<HTMLElement>("[data-leg-front]");
+          const airLines = gsap.utils.toArray<SVGElement>("[data-air-line]", el);
+          const smokes = gsap.utils.toArray<SVGElement>("[data-smoke]", el);
+          const arcLines = gsap.utils.toArray<SVGGeometryElement>("[data-arc]", el);
+          const sparks = gsap.utils.toArray<SVGElement>("[data-spark]", el);
 
-      const mm = gsap.matchMedia();
+          const chapterW = el.clientWidth || 800;
+          const runnerW = runnerEl?.offsetWidth || 87;
+          const runnerH = runnerEl?.offsetHeight || 108;
+          const tagW = tagEl?.offsetWidth || 120;
+          const startX = -10;
+          const stopX = Math.max(24, chapterW - tagW - runnerW - 14);
+          const handOffsetX = runnerW * 0.28;
+          const carryStartX = startX + handOffsetX - (chapterW - 8 - tagW);
+          const carryEndX = stopX + handOffsetX - (chapterW - 8 - tagW);
+          const carryY = -Math.round(runnerH * 0.24);
+          const ruleEndScale = Math.min(1, (stopX + runnerW * 0.55) / chapterW);
 
-      // ==========================================
-      // DESKTOP & TABLET (>= 768px)
-      // ==========================================
-      mm.add("(min-width: 768px)", () => {
-        // 1. Central progress line (scrub scaleY 0 -> 1)
-        gsap.fromTo(
-          ".timeline-progress-line-desktop",
-          { scaleY: 0 },
-          {
-            scaleY: 1,
-            ease: "none",
-            transformOrigin: "top center",
-            scrollTrigger: {
-              trigger: ".timeline-flow-container",
-              start: "top 65%",
-              end: "bottom 75%",
-              scrub: 1,
-            },
-          }
-        );
+          const tl = gsap.timeline({ paused: true, defaults: { ease: "power3.out" } });
 
-        // 2. Left-side cards: animate from x: -70 to x: 0, opacity 0 to 1
-        gsap.utils.toArray<HTMLElement>(".timeline-card-left").forEach((card) => {
-          gsap.fromTo(
-            card,
-            { x: -70, opacity: 0 },
-            {
-              x: 0,
-              opacity: 1,
-              duration: 0.8,
-              ease: "power2.out",
-              scrollTrigger: {
-                trigger: card,
-                start: "top 78%",
-                toggleActions: "play reverse play reverse",
-              },
-            }
-          );
-        });
+          // Horizontal rule trails behind the walking Bitmoji then completes to full width
+          tl.fromTo(
+            q("[data-rule]"),
+            { scaleX: 0 },
+            { scaleX: ruleEndScale, duration: WALK_END, ease: "none" },
+            0
+          ).to(q("[data-rule]"), { scaleX: 1, duration: 1 - WALK_END, ease: "power2.out" }, WALK_END);
 
-        // 3. Right-side cards: animate from x: 70 to x: 0, opacity 0 to 1
-        gsap.utils.toArray<HTMLElement>(".timeline-card-right").forEach((card) => {
-          gsap.fromTo(
-            card,
-            { x: 70, opacity: 0 },
-            {
-              x: 0,
-              opacity: 1,
-              duration: 0.8,
-              ease: "power2.out",
-              scrollTrigger: {
-                trigger: card,
-                start: "top 78%",
-                toggleActions: "play reverse play reverse",
-              },
-            }
-          );
-        });
+          if (runnerEl && handEl && walkEl && throwEl && legBackEl && legFrontEl && tagEl) {
+            // Explicit t=0 base states so ScrollTrigger refresh never captures mid-timeline opacity/transforms
+            tl.set(walkEl, { autoAlpha: 1, y: 0 }, 0)
+              .set(throwEl, { autoAlpha: 0 }, 0)
+              .set([legBackEl, legFrontEl], { rotate: 0 }, 0);
 
-        // 4. Horizontal connectors
-        gsap.utils.toArray<HTMLElement>(".timeline-connector").forEach((conn) => {
-          gsap.fromTo(
-            conn,
-            { scaleX: 0, opacity: 0 },
-            {
-              scaleX: 1,
-              opacity: 1,
-              duration: 0.5,
-              ease: "power2.out",
-              scrollTrigger: {
-                trigger: conn,
-                start: "top 76%",
-                toggleActions: "play reverse play reverse",
-              },
-            }
-          );
-        });
+            // Character walk position across the rule
+            tl.fromTo(
+              [runnerEl, handEl],
+              { x: startX, y: 0, autoAlpha: 0 },
+              { autoAlpha: 1, duration: 0.06, ease: "power1.out" },
+              0
+            ).to([runnerEl, handEl], { x: stopX, duration: WALK_END, ease: "none" }, 0);
 
-        // 5. Timeline nodes: scale up + orange glow + activate inner dot
-        gsap.utils.toArray<HTMLElement>(".timeline-node-desktop").forEach((node) => {
-          const dot = node.querySelector(".timeline-node-dot");
+            // Alternating leg strides around exact hip pivots + synchronized walk bob + air & heel smoke puffs
+            const stepDur = WALK_END / STRIDE_COUNT;
+            smokes.forEach((s) => tl.set(s, { autoAlpha: 0, scale: 0.35, x: 0, y: 0 }, 0));
+            airLines.forEach((l) => tl.set(l, { autoAlpha: 0, scaleX: 0.4, x: 0 }, 0));
 
-          gsap.fromTo(
-            node,
-            {
-              scale: 0.75,
-              opacity: 0.45,
-              borderColor: "#d4d4d8",
-              boxShadow: "0 0 0px rgba(242, 154, 74, 0)",
-            },
-            {
-              scale: 1,
-              opacity: 1,
-              borderColor: "#F29A4A",
-              boxShadow: "0 0 16px rgba(242, 154, 74, 0.6)",
-              duration: 0.4,
-              ease: "back.out(1.7)",
-              scrollTrigger: {
-                trigger: node,
-                start: "top 68%",
-                toggleActions: "play reverse play reverse",
-              },
-            }
-          );
+            for (let s = 0; s < STRIDE_COUNT; s++) {
+              const t0 = s * stepDur;
+              const crossed = s % 2 === 0;
+              const frontAngle = crossed ? 44 : 0;
+              const backAngle = crossed ? -46 : 0;
 
-          if (dot) {
-            gsap.fromTo(
-              dot,
-              { backgroundColor: "#d4d4d8", scale: 0.8 },
-              {
-                backgroundColor: "#F29A4A",
-                scale: 1.25,
-                duration: 0.4,
-                ease: "power2.out",
-                scrollTrigger: {
-                  trigger: node,
-                  start: "top 68%",
-                  toggleActions: "play reverse play reverse",
-                },
+              tl.to(legFrontEl, { rotate: frontAngle, duration: stepDur, ease: "sine.inOut" }, t0)
+                .to(legBackEl, { rotate: backAngle, duration: stepDur, ease: "sine.inOut" }, t0)
+                // Whole body + legs lift slightly during mid-stride passing so hips stay locked seamlessly
+                .to([walkEl, handEl], { y: -3, duration: stepDur * 0.5, ease: "sine.out" }, t0)
+                .to(
+                  [walkEl, handEl],
+                  { y: 0, duration: stepDur * 0.5, ease: "sine.in" },
+                  t0 + stepDur * 0.5
+                );
+
+              // Heel smoke puff per footstep
+              const puff = smokes[s % smokes.length];
+              if (puff) {
+                tl.fromTo(
+                  puff,
+                  { x: 6, y: 0, scale: 0.4, autoAlpha: 0 },
+                  {
+                    x: -14,
+                    y: -7,
+                    scale: 1.05,
+                    autoAlpha: 0.72,
+                    duration: stepDur * 0.45,
+                    ease: "power1.out",
+                  },
+                  t0
+                ).to(
+                  puff,
+                  {
+                    x: -28,
+                    y: -14,
+                    scale: 0.85,
+                    autoAlpha: 0,
+                    duration: stepDur * 0.55,
+                    ease: "power1.in",
+                  },
+                  t0 + stepDur * 0.45
+                );
               }
+
+              // Trailing speed/air streaks pulsing while walking
+              const air = airLines[s % airLines.length];
+              if (air) {
+                tl.fromTo(
+                  air,
+                  { scaleX: 0.4, x: 4, autoAlpha: 0 },
+                  {
+                    scaleX: 1.15,
+                    x: -10,
+                    autoAlpha: 0.55,
+                    duration: stepDur * 0.5,
+                    ease: "power1.out",
+                  },
+                  t0 + stepDur * 0.1
+                ).to(
+                  air,
+                  {
+                    scaleX: 0.6,
+                    x: -18,
+                    autoAlpha: 0,
+                    duration: stepDur * 0.4,
+                    ease: "power1.in",
+                  },
+                  t0 + stepDur * 0.6
+                );
+              }
+            }
+
+            // Banner carried in hand while walking
+            tl.fromTo(
+              tagEl,
+              { x: carryStartX, y: carryY, rotate: -14, scale: 0.94, autoAlpha: 0 },
+              { autoAlpha: 1, duration: 0.06, ease: "power1.out" },
+              0
+            ).to(
+              tagEl,
+              {
+                x: carryEndX,
+                y: carryY,
+                rotate: -12,
+                scale: 0.96,
+                duration: WALK_END - 0.06,
+                ease: "none",
+              },
+              0.06
+            );
+
+            // Switch from walk pose to throwing follow-through pose
+            tl.to(
+              [walkEl, handEl, ...airLines, ...smokes],
+              { autoAlpha: 0, duration: 0.03, ease: "none" },
+              WALK_END - 0.01
+            )
+              .to(throwEl, { autoAlpha: 1, duration: 0.04, ease: "power1.out" }, WALK_END)
+              .to(runnerEl, { x: stopX + 10, duration: 0.08, ease: "power2.out" }, WALK_END);
+
+            // Throw arc trails + banner flight + impact sparks
+            const throwDur = THROW_END - WALK_END;
+            arcLines.forEach((arc, idx) => {
+              const len = arc.getTotalLength?.() || 90;
+              tl.set(arc, { strokeDasharray: len, strokeDashoffset: len, autoAlpha: 0 }, 0)
+                .to(
+                  arc,
+                  {
+                    strokeDashoffset: 0,
+                    autoAlpha: 0.45,
+                    duration: throwDur * 0.55,
+                    ease: "power1.out",
+                  },
+                  WALK_END + idx * 0.02
+                )
+                .to(
+                  arc,
+                  { autoAlpha: 0, duration: throwDur * 0.4, ease: "power1.in" },
+                  WALK_END + throwDur * 0.55
+                );
+            });
+
+            tl.to(
+              tagEl,
+              {
+                x: carryEndX * 0.45,
+                y: carryY - 38,
+                rotate: 6,
+                scale: 1.04,
+                duration: throwDur * 0.48,
+                ease: "power1.out",
+              },
+              WALK_END
+            ).to(
+              tagEl,
+              {
+                x: 0,
+                y: 0,
+                rotate: -6,
+                scale: 1,
+                duration: throwDur * 0.52,
+                ease: "bounce.out",
+              },
+              WALK_END + throwDur * 0.48
+            );
+
+            sparks.forEach((sp, idx) => {
+              tl.fromTo(
+                sp,
+                { scale: 0, autoAlpha: 0, transformOrigin: "bottom center" },
+                {
+                  scale: 1.1,
+                  autoAlpha: 1,
+                  duration: 0.06,
+                  ease: "back.out(2)",
+                },
+                THROW_END - 0.05 + idx * 0.015
+              ).to(
+                sp,
+                { scale: 0.4, autoAlpha: 0, duration: 0.07, ease: "power1.in" },
+                THROW_END + 0.02
+              );
+            });
+
+            // Bitmoji exits cleanly after throwing
+            tl.to(
+              runnerEl,
+              { autoAlpha: 0, x: stopX + 24, duration: 0.08, ease: "power2.in" },
+              THROW_END
             );
           }
-        });
-      });
 
-      // ==========================================
-      // MOBILE (< 768px)
-      // ==========================================
-      mm.add("(max-width: 767px)", () => {
-        // 1. Mobile progress line
-        gsap.fromTo(
-          ".timeline-progress-line-mobile",
-          { scaleY: 0 },
-          {
-            scaleY: 1,
-            ease: "none",
-            transformOrigin: "top center",
-            scrollTrigger: {
-              trigger: ".timeline-flow-container",
-              start: "top 70%",
-              end: "bottom 80%",
-              scrub: 1,
-            },
-          }
-        );
-
-        // 2. All cards animate from x: 35 to 0 (gentler distance)
-        gsap.utils.toArray<HTMLElement>(".timeline-card-mobile").forEach((card) => {
-          gsap.fromTo(
-            card,
-            { x: 35, opacity: 0 },
-            {
-              x: 0,
-              opacity: 1,
-              duration: 0.7,
-              ease: "power2.out",
-              scrollTrigger: {
-                trigger: card,
-                start: "top 82%",
-                toggleActions: "play reverse play reverse",
-              },
-            }
-          );
-        });
-
-        // 3. Mobile Connectors
-        gsap.utils.toArray<HTMLElement>(".timeline-connector-mobile").forEach((conn) => {
-          gsap.fromTo(
-            conn,
-            { scaleX: 0, opacity: 0 },
-            {
-              scaleX: 1,
-              opacity: 1,
-              duration: 0.4,
-              ease: "power2.out",
-              scrollTrigger: {
-                trigger: conn,
-                start: "top 80%",
-                toggleActions: "play reverse play reverse",
-              },
-            }
-          );
-        });
-
-        // 4. Mobile Nodes
-        gsap.utils.toArray<HTMLElement>(".timeline-node-mobile").forEach((node) => {
-          const dot = node.querySelector(".timeline-node-dot");
-
-          gsap.fromTo(
-            node,
-            {
-              scale: 0.75,
-              opacity: 0.45,
-              borderColor: "#d4d4d8",
-              boxShadow: "0 0 0px rgba(242, 154, 74, 0)",
-            },
-            {
-              scale: 1,
-              opacity: 1,
-              borderColor: "#F29A4A",
-              boxShadow: "0 0 14px rgba(242, 154, 74, 0.6)",
-              duration: 0.4,
-              ease: "back.out(1.7)",
-              scrollTrigger: {
-                trigger: node,
-                start: "top 72%",
-                toggleActions: "play reverse play reverse",
-              },
-            }
-          );
-
-          if (dot) {
-            gsap.fromTo(
-              dot,
-              { backgroundColor: "#d4d4d8", scale: 0.8 },
-              {
-                backgroundColor: "#F29A4A",
-                scale: 1.25,
-                duration: 0.4,
-                ease: "power2.out",
-                scrollTrigger: {
-                  trigger: node,
-                  start: "top 72%",
-                  toggleActions: "play reverse play reverse",
-                },
-              }
+          // Existing chapter content reveals (unchanged visual behavior)
+          tl.fromTo(
+            q("[data-fill]"),
+            { clipPath: "inset(100% 0% 0% 0%)" },
+            { clipPath: "inset(0% 0% 0% 0%)", duration: 1, ease: "none" },
+            0
+          )
+            .fromTo(
+              q("[data-title]"),
+              { yPercent: 115 },
+              { yPercent: 0, duration: 0.45, stagger: 0.06 },
+              0.1
+            )
+            .fromTo(
+              q("[data-meta]"),
+              { y: 16, autoAlpha: 0 },
+              { y: 0, autoAlpha: 1, duration: 0.35 },
+              0.3
+            )
+            .fromTo(
+              q("[data-word]"),
+              { opacity: 0.14 },
+              { opacity: 1, duration: 0.1, ease: "none", stagger: { amount: 0.5 } },
+              0.4
             );
-          }
+
+          return tl;
         });
-      });
-    }, containerRef);
 
-    // Refresh triggers once fonts/styles settle
-    if (typeof document !== "undefined" && document.fonts) {
-      document.fonts.ready.then(() => {
-        ScrollTrigger.refresh();
-      });
-    }
+      let stories = buildStories();
 
-    return () => ctx.revert();
+      // Positions are read live: the sticky StackPanel makes cached
+      // ScrollTrigger start/end values unreliable.
+      const update = () => {
+        const vh = window.innerHeight;
+        chapters.forEach((el, i) => {
+          const p = gsap.utils.clamp(
+            0,
+            1,
+            (vh * 0.92 - el.getBoundingClientRect().top) / (vh * 0.55)
+          );
+          gsap.to(stories[i], {
+            progress: p,
+            duration: 0.5,
+            ease: "power2.out",
+            overwrite: true,
+          });
+        });
+      };
+
+      let lastWidth = ref.current?.clientWidth ?? 0;
+
+      const onRefresh = () => {
+        const nextWidth = ref.current?.clientWidth ?? 0;
+        // Skip rebuilds from mobile address-bar height changes so scroll-up never flickers
+        if (Math.abs(nextWidth - lastWidth) < 2) {
+          update();
+          return;
+        }
+        lastWidth = nextWidth;
+        const prevProgress = stories.map((s) => s.progress());
+        stories.forEach((s) => {
+          gsap.killTweensOf(s);
+          s.kill();
+        });
+        gsap.set(
+          ref.current?.querySelectorAll(
+            "[data-runner],[data-hand],[data-walk],[data-throw],[data-leg-back],[data-leg-front],[data-tag],[data-rule],[data-air-line],[data-smoke],[data-arc],[data-spark]"
+          ) ?? [],
+          { clearProps: "all" }
+        );
+        stories = buildStories();
+        stories.forEach((s, i) => s.progress(prevProgress[i] ?? 0));
+        update();
+      };
+
+      ScrollTrigger.create({ start: 0, end: "max", onUpdate: update, onRefresh });
+      update();
+
+      return () => {
+        stories.forEach((t) => {
+          gsap.killTweensOf(t);
+          t.kill();
+        });
+      };
+    });
+
+    return () => mm.revert();
   }, []);
 
   return (
-    <section
-      id="career-timeline"
-      ref={containerRef}
-      className="relative w-full overflow-hidden bg-white px-4 py-24 sm:px-6 sm:py-32 lg:px-8"
-    >
-      <div className="mx-auto max-w-6xl">
-        {/* Section Header */}
-        <div className="mb-16 flex flex-col items-center text-center sm:mb-24">
-          <span className="inline-flex items-center gap-2 rounded-full border border-[#07080f]/20 bg-white px-4 py-1.5 text-xs font-bold tracking-widest text-[#07080f] uppercase shadow-xs">
-            MY JOURNEY
-          </span>
-          <h2 className="mt-4 text-[clamp(2.25rem,4.5vw,3.5rem)] font-extrabold tracking-[-0.02em] text-[#07080f]">
-            Career Timeline<span className="accent-dot text-[#F29A4A]">.</span>
+    <section id="career-timeline" ref={ref} className={styles.section}>
+      <div className={styles.inner}>
+        <header className={styles.header}>
+          <span className={styles.label}>MY JOURNEY</span>
+          <h2 className={styles.heading}>
+            Career Timeline<span className={styles.dot}>.</span>
           </h2>
-          <p className="mt-3.5 max-w-[620px] text-base leading-[1.7] text-[var(--text-muted)] sm:text-lg">
+          <p className={styles.intro}>
             A journey of learning, building, and growing as a developer.
           </p>
-        </div>
+        </header>
 
-        {/* Timeline Flow Container */}
-        <div className="timeline-flow-container relative">
-          {/* Central Line - Desktop (centered) */}
-          <div
-            className="absolute top-[44px] bottom-[44px] left-1/2 hidden w-[2px] -translate-x-1/2 bg-zinc-200/90 md:block"
-            aria-hidden="true"
-          >
-            <div
-              className="timeline-progress-line-desktop absolute inset-0 w-full origin-top bg-[#F29A4A] shadow-[0_0_12px_rgba(242,154,74,0.7)]"
-              style={{ transform: "scaleY(0)" }}
-            />
-          </div>
+        <ol className={styles.list}>
+          {timelineMilestones.map((m) => {
+            const year = m.duration.match(/\d{4}/)?.[0] ?? "Now";
+            return (
+              <li key={m.id} data-chapter className={styles.chapter}>
+                <span data-rule className={styles.rule} aria-hidden="true" />
 
-          {/* Central Line - Mobile (left-aligned at 28px) */}
-          <div
-            className="absolute top-[44px] bottom-[44px] left-[28px] block w-[2px] -translate-x-1/2 bg-zinc-200/90 md:hidden"
-            aria-hidden="true"
-          >
-            <div
-              className="timeline-progress-line-mobile absolute inset-0 w-full origin-top bg-[#F29A4A] shadow-[0_0_12px_rgba(242,154,74,0.7)]"
-              style={{ transform: "scaleY(0)" }}
-            />
-          </div>
+                <div data-runner className={styles.runner} aria-hidden="true">
+                  {/* Air speed lines trailing behind torso */}
+                  <svg className={styles.airTrail} viewBox="0 0 38 22" fill="none">
+                    <line
+                      data-air-line
+                      x1="6"
+                      y1="6"
+                      x2="34"
+                      y2="6"
+                      stroke="rgba(7,8,15,0.32)"
+                      strokeWidth="1.6"
+                      strokeLinecap="round"
+                    />
+                    <line
+                      data-air-line
+                      x1="12"
+                      y1="14"
+                      x2="36"
+                      y2="14"
+                      stroke="rgba(7,8,15,0.22)"
+                      strokeWidth="1.4"
+                      strokeLinecap="round"
+                    />
+                  </svg>
 
-          {/* Milestone Rows */}
-          {timelineMilestones.map((milestone) => (
-            <div key={milestone.id} className="relative mb-16 last:mb-0 sm:mb-24">
-              {/* DESKTOP LAYOUT (>= 768px) */}
-              <div className="hidden items-start md:flex">
-                {/* Left Column (50% width) */}
-                <div className="flex w-1/2 justify-end pr-10 lg:pr-14">
-                  {milestone.side === "left" && (
-                    <div className="timeline-card-wrap timeline-card-left relative w-full max-w-[500px]">
-                      <TimelineCard milestone={milestone} />
-                      {/* Horizontal connector to center node */}
-                      <div
-                        className="timeline-connector absolute top-[44px] -right-10 h-[2px] w-10 origin-right border-t-2 border-dashed border-[#F29A4A]/60 lg:-right-14 lg:w-14"
-                        aria-hidden="true"
-                      />
-                    </div>
-                  )}
+                  {/* Heel dust / smoke puffs kicking up along the line */}
+                  <svg className={styles.smokeTrail} viewBox="0 0 48 28" fill="none">
+                    <g data-smoke>
+                      <circle cx="32" cy="21" r="4.5" fill="rgba(113,113,122,0.45)" />
+                      <circle cx="37" cy="22" r="3.5" fill="rgba(161,161,170,0.45)" />
+                      <circle cx="28" cy="23" r="3" fill="rgba(161,161,170,0.35)" />
+                    </g>
+                    <g data-smoke>
+                      <circle cx="30" cy="20" r="5" fill="rgba(113,113,122,0.4)" />
+                      <circle cx="36" cy="21" r="3.8" fill="rgba(161,161,170,0.4)" />
+                    </g>
+                    <g data-smoke>
+                      <circle cx="33" cy="21" r="4.2" fill="rgba(113,113,122,0.42)" />
+                      <circle cx="28" cy="22" r="3.2" fill="rgba(161,161,170,0.38)" />
+                    </g>
+                  </svg>
+
+                  <div data-walk className={styles.runnerGroup}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      data-leg-back
+                      src="/bitmoji/leg-back.png"
+                      alt=""
+                      className={`${styles.runnerLayer} ${styles.legBack}`}
+                    />
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      data-leg-front
+                      src="/bitmoji/leg-front.png"
+                      alt=""
+                      className={`${styles.runnerLayer} ${styles.legFront}`}
+                    />
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      data-upper
+                      src="/bitmoji/walk-upper.png"
+                      alt=""
+                      className={styles.runnerLayer}
+                    />
+                  </div>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    data-throw
+                    src="/bitmoji/throw.png"
+                    alt=""
+                    className={styles.runnerLayer}
+                  />
                 </div>
 
-                {/* Center Node */}
-                <div
-                  className="timeline-node timeline-node-desktop absolute top-[44px] left-1/2 z-10 flex h-8 w-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-zinc-300 bg-white"
+                {/* Throw arc trails & landing sparks near final banner landing spot */}
+                <svg className={styles.throwEffects} viewBox="0 0 160 74" fill="none" aria-hidden="true">
+                  <path
+                    data-arc
+                    d="M 18 32 Q 66 4 114 38"
+                    stroke="rgba(7,8,15,0.28)"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                  />
+                  <path
+                    data-arc
+                    d="M 24 38 Q 68 12 108 42"
+                    stroke="rgba(7,8,15,0.18)"
+                    strokeWidth="1.2"
+                    strokeLinecap="round"
+                  />
+                  <line
+                    data-spark
+                    x1="126"
+                    y1="30"
+                    x2="132"
+                    y2="18"
+                    stroke="var(--card-orange)"
+                    strokeWidth="2.4"
+                    strokeLinecap="round"
+                  />
+                  <line
+                    data-spark
+                    x1="138"
+                    y1="33"
+                    x2="147"
+                    y2="25"
+                    stroke="var(--card-orange)"
+                    strokeWidth="2.4"
+                    strokeLinecap="round"
+                  />
+                </svg>
+
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  data-hand
+                  src="/bitmoji/hand.png"
+                  alt=""
                   aria-hidden="true"
-                >
-                  <div className="timeline-node-dot h-2.5 w-2.5 rounded-full bg-zinc-300" />
-                </div>
-
-                {/* Right Column (50% width) */}
-                <div className="flex w-1/2 justify-start pl-10 lg:pl-14">
-                  {milestone.side === "right" && (
-                    <div className="timeline-card-wrap timeline-card-right relative w-full max-w-[500px]">
-                      {/* Horizontal connector from center node */}
-                      <div
-                        className="timeline-connector absolute top-[44px] -left-10 h-[2px] w-10 origin-left border-t-2 border-dashed border-[#F29A4A]/60 lg:-left-14 lg:w-14"
-                        aria-hidden="true"
-                      />
-                      <TimelineCard milestone={milestone} />
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* MOBILE LAYOUT (< 768px) */}
-              <div className="relative flex items-start pl-14 md:hidden sm:pl-16">
-                {/* Mobile Node on left line */}
-                <div
-                  className="timeline-node timeline-node-mobile absolute top-[44px] left-[28px] z-10 flex h-7 w-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-zinc-300 bg-white"
-                  aria-hidden="true"
-                >
-                  <div className="timeline-node-dot h-2 w-2 rounded-full bg-zinc-300" />
-                </div>
-
-                {/* Mobile Connector */}
-                <div
-                  className="timeline-connector-mobile absolute top-[44px] left-[28px] h-[2px] w-7 origin-left border-t-2 border-dashed border-[#F29A4A]/60 sm:w-8"
-                  aria-hidden="true"
+                  className={styles.handOverlay}
                 />
 
-                {/* Mobile Card */}
-                <div className="timeline-card-wrap timeline-card-mobile w-full">
-                  <TimelineCard milestone={milestone} />
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
+                <span data-tag className={styles.tag}>
+                  {m.category}
+                </span>
 
-        {/* Scroll to Explore indicator */}
-        <div className="mt-16 flex flex-col items-center justify-center gap-2 opacity-75 transition-opacity hover:opacity-100 sm:mt-24">
-          <span className="font-mono text-[0.7rem] font-semibold tracking-widest text-[#07080f]/60 uppercase">
-            Scroll to explore
-          </span>
-          <ChevronDown className="h-4 w-4 animate-bounce text-[#F29A4A]" />
+                <div className={styles.year} aria-hidden="true">
+                  <span>{year}</span>
+                  <span data-fill className={styles.fill}>
+                    {year}
+                  </span>
+                </div>
+
+                <div>
+                  <span className={styles.number}>#{m.number}</span>
+                  <h3 className={styles.title}>
+                    {m.title.split(" ").map((w, i) => (
+                      <span key={i}>
+                        <span className={styles.mask}>
+                          <span data-title>{w}</span>
+                        </span>{" "}
+                      </span>
+                    ))}
+                  </h3>
+                  <div data-meta className={styles.meta}>
+                    <strong>{m.organization}</strong>
+                    <span>{m.duration}</span>
+                  </div>
+                  <p className={styles.text}>
+                    {m.description.split(" ").map((w, i) => (
+                      <span key={i}>
+                        <span data-word>{w}</span>{" "}
+                      </span>
+                    ))}
+                  </p>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+
+        <div className={styles.cue}>
+          <span>Scroll to explore</span>
+          <ChevronDown size={16} aria-hidden="true" />
         </div>
       </div>
     </section>
