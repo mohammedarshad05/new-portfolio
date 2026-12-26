@@ -40,12 +40,14 @@ export function CareerTimeline() {
           const runnerW = runnerEl?.offsetWidth || 87;
           const runnerH = runnerEl?.offsetHeight || 108;
           const tagW = tagEl?.offsetWidth || 120;
+          const tagH = tagEl?.offsetHeight || 28;
           const startX = -10;
           const stopX = Math.max(24, chapterW - tagW - runnerW - 14);
-          const handOffsetX = runnerW * 0.28;
-          const carryStartX = startX + handOffsetX - (chapterW - 8 - tagW);
-          const carryEndX = stopX + handOffsetX - (chapterW - 8 - tagW);
-          const carryY = -Math.round(runnerH * 0.24);
+          // Exact pixel grip inside hand.png (30% width, 34.1% above shoe sole) matched to pill bottom-left corner (4% width, 68% height)
+          const gripOffsetX = runnerW * 0.305;
+          const carryStartX = startX + gripOffsetX - (chapterW - 8 - tagW + tagW * 0.04);
+          const carryEndX = stopX + gripOffsetX - (chapterW - 8 - tagW + tagW * 0.04);
+          const carryY = -runnerH * 0.341 - (-13 + tagH * 0.68);
           const ruleEndScale = Math.min(1, (stopX + runnerW * 0.55) / chapterW);
 
           const tl = gsap.timeline({ paused: true, defaults: { ease: "power3.out" } });
@@ -85,13 +87,15 @@ export function CareerTimeline() {
 
               tl.to(legFrontEl, { rotate: frontAngle, duration: stepDur, ease: "sine.inOut" }, t0)
                 .to(legBackEl, { rotate: backAngle, duration: stepDur, ease: "sine.inOut" }, t0)
-                // Whole body + legs lift slightly during mid-stride passing so hips stay locked seamlessly
+                // Whole body + legs + gripped banner lift slightly during mid-stride passing
                 .to([walkEl, handEl], { y: -3, duration: stepDur * 0.5, ease: "sine.out" }, t0)
+                .to(tagEl, { y: carryY - 3, duration: stepDur * 0.5, ease: "sine.out" }, t0)
                 .to(
                   [walkEl, handEl],
                   { y: 0, duration: stepDur * 0.5, ease: "sine.in" },
                   t0 + stepDur * 0.5
-                );
+                )
+                .to(tagEl, { y: carryY, duration: stepDur * 0.5, ease: "sine.in" }, t0 + stepDur * 0.5);
 
               // Heel smoke puff per footstep
               const puff = smokes[s % smokes.length];
@@ -150,24 +154,25 @@ export function CareerTimeline() {
               }
             }
 
-            // Banner carried in hand while walking
-            tl.fromTo(
-              tagEl,
-              { x: carryStartX, y: carryY, rotate: -14, scale: 0.94, autoAlpha: 0 },
-              { autoAlpha: 1, duration: 0.06, ease: "power1.out" },
-              0
-            ).to(
-              tagEl,
-              {
-                x: carryEndX,
-                y: carryY,
-                rotate: -12,
-                scale: 0.96,
-                duration: WALK_END - 0.06,
-                ease: "none",
-              },
-              0.06
-            );
+            // Banner carried in exact hand grip across entire walk (locked X & Y with zero 0.06 lag)
+            tl.set(tagEl, { transformOrigin: "4% 68%" }, 0)
+              .fromTo(
+                tagEl,
+                { x: carryStartX, y: carryY, rotate: -18, scale: 0.94, autoAlpha: 0 },
+                { autoAlpha: 1, duration: 0.06, ease: "power1.out" },
+                0
+              )
+              .to(
+                tagEl,
+                {
+                  x: carryEndX,
+                  rotate: -16,
+                  scale: 0.96,
+                  duration: WALK_END,
+                  ease: "none",
+                },
+                0
+              );
 
             // Switch from walk pose to throwing follow-through pose
             tl.to(
