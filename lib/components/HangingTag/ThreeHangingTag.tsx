@@ -2,7 +2,6 @@
 
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
-import styles from "./HangingTag.module.css";
 
 type ThreeHangingTagProps = {
   label: string;
@@ -547,7 +546,7 @@ export function ThreeHangingTag({ label, pin = "orange" }: ThreeHangingTagProps)
         overflow: "visible",
       }}
     >
-      <div className={styles.cast}>
+      <div className="drop-shadow-[5px_9px_6px_rgba(7,8,15,0.28)]">
         <div
           ref={mountRef}
           style={{
