@@ -1,5 +1,5 @@
 import { social } from "@/lib/data/projects";
-import { HangingTag } from "@/lib/components/HangingTag";
+import { ThreeHangingTag } from "@/lib/components/HangingTag";
 
 const SOCIAL_LINK_CLASS =
   "inline-flex items-center gap-[12px] text-[0.9rem] text-[var(--text-muted)] no-underline transition-colors duration-200 hover:text-[var(--accent)]";
@@ -7,7 +7,7 @@ const SOCIAL_LINK_CLASS =
 export function ContactIntro() {
   return (
     <div>
-      <HangingTag label="Let's Work Together" />
+      <ThreeHangingTag label="Let's Work Together" />
       <h2 className="mt-[12px] mb-[20px] text-[clamp(2rem,4vw,3rem)] leading-[1.1] font-extrabold tracking-[-0.02em] text-[var(--text)]">
         Got a project
         <br />
