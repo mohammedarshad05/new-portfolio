@@ -34,7 +34,7 @@ export const projects: Project[] = [
     longDescription:
       "Full-stack device valuation platform built with Next.js 16, TypeScript, Tailwind CSS, Symfony 8, and Neon PostgreSQL. Features a normalized 6-entity schema, Doctrine DBAL batch ETL scaling to 33,688 models & 100,000 variants, cursor pagination, and pg_trgm GIN typo-tolerant search.",
     tech: ["Next.js", "TypeScript", "Symfony 8", "PostgreSQL", "Tailwind CSS"],
-    live: "https://resell-ui.arshff005.workers.dev/",
+    live: "https://app.tryresell.workers.dev/",
     github: null,
     image: "/resell-web.png",
     gif: "/gif/resell-web.gif",
