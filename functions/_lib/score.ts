@@ -42,9 +42,10 @@ ${PROFILE}
 Rules by listing type:
 1) If listing Type is "freelance":
 - Work is remote freelance/contract, so ignore country restrictions unless explicitly onsite-only.
-- 80-100: clear client scope matching React/Next.js/TypeScript, WordPress/ACF Pro, PHP/Symfony, or Figma-to-Code websites, with reasonable budget and not heavily oversaturated.
-- 60-79: good technical match with minor gaps or vague brief.
-- 0-59: unrelated tech stack (mobile-only/Python/ML/Java), spam/unclear scope, or absurdly tiny budget.
+- On public freelance marketplaces, budgets of $150-$750 / ₹10,000-₹50,000 and 40-110 bids are normal — do NOT penalize a good technical match below 60 just for normal competition or starter budgets.
+- 80-100: strong technical match (React/Next.js/TypeScript, WordPress/ACF Pro, PHP/Symfony, or Figma-to-Code websites) with clear scope and fair budget.
+- 60-79: solid web/WordPress/PHP/Next.js project that fits the candidate's skills (including $150-$750 or ₹10k-₹40k builds and normal 40-110 bid counts).
+- 0-59: unrelated tech stack (Flutter/native mobile/Python/ML/Java/crypto), absurdly tiny rates ($2-$8/hr or <$50), or huge multi-month ERP scope on a tiny budget.
 - For "pitch" (when score >= 60): write a punchy 2-sentence ready-to-send CLIENT PROPOSAL ("Hi, ...") addressing their exact project and flexing the candidate's relevant proof (e.g. Figma-to-code client sites at ORO MEDIA LAB, WordPress/ACF Pro, or Next.js + PostgreSQL system performance). Max 340 chars.
 
 2) If listing Type is "job":
