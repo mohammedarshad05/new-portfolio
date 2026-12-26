@@ -23,7 +23,12 @@ type FreelancerRes = {
   result?: { projects?: FreelancerProject[] };
 };
 
-const QUERIES = ["react", "wordpress", "php"];
+const QUERIES = [
+  "react OR nextjs OR typescript",
+  "wordpress OR woocommerce",
+  "php OR symfony",
+  "frontend OR landing page",
+];
 const MAX_BIDS = 120;
 
 function isMicroBudget(p: FreelancerProject): boolean {

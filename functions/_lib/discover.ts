@@ -34,6 +34,9 @@ const FREELANCE_SOURCES: Source[] = [
   freelancer,
   remotive,
   remoteok,
+  weworkremotely,
+  himalayas,
+  jobicy,
   hn,
   workingnomads,
 ];

@@ -14,7 +14,10 @@ export const hn: Source = {
     const thread = search.hits.find((h) => /who is hiring/i.test(h.title));
     if (!thread) return [];
 
-    const item = await getJson<Item>(`https://hn.algolia.com/api/v1/items/${thread.objectID}`);
+    const item = await getJson<Item>(
+      `https://hn.algolia.com/api/v1/items/${thread.objectID}`,
+      12_000,
+    );
     const out: RawJob[] = [];
     for (const c of item.children ?? []) {
       if (!c.text) continue;
