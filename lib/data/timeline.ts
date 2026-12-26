@@ -5,7 +5,7 @@ export type TimelineMilestone = {
   organization: string;
   duration: string;
   description: string;
-  category: "EDUCATION" | "CERTIFICATION" | "PROFESSIONAL EXPERIENCE";
+  category: "EDUCATION" | "CERTIFICATION" | "EXPERIENCE";
   side: "left" | "right";
   iconName: "GraduationCap" | "Award" | "Briefcase";
 };
@@ -43,7 +43,7 @@ export const timelineMilestones: TimelineMilestone[] = [
     duration: "Present",
     description:
       "Working on real-world client websites, developing responsive interfaces, converting Figma designs into code, building interactive animations and improving existing web experiences.",
-    category: "PROFESSIONAL EXPERIENCE",
+    category: "EXPERIENCE",
     side: "left",
     iconName: "Briefcase",
   },
