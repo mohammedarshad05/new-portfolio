@@ -21,7 +21,7 @@ export const clientProjects: ClientProject[] = [
     ],
     tech: ["React.js", "TypeScript", "Tailwind CSS"],
     live: "https://cleartax.com",
-    image: "/exp-cleartax.png",
+    image: "/exp-cleartax.webp",
   },
   {
     id: 2,
@@ -35,7 +35,7 @@ export const clientProjects: ClientProject[] = [
     ],
     tech: ["WordPress", "ACF Pro", "JavaScript", "GSAP"],
     live: "https://moengage.com",
-    image: "/exp-moengage.png",
+    image: "/exp-moengage.webp",
   },
   {
     id: 3,
@@ -49,7 +49,7 @@ export const clientProjects: ClientProject[] = [
     ],
     tech: ["Next.js", "Tailwind CSS", "JavaScript"],
     live: "https://claydough.studio",
-    image: "/exp-claydough.png",
+    image: "/exp-claydough.webp",
   },
   {
     id: 4,
@@ -63,7 +63,7 @@ export const clientProjects: ClientProject[] = [
     ],
     tech: ["HTML", "CSS", "JavaScript"],
     live: "https://centuryss.com",
-    image: "/exp-century.png",
+    image: "/exp-century.webp",
   },
 ];
 

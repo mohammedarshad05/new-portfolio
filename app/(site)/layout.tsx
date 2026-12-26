@@ -11,7 +11,7 @@ const personJsonLd = {
   name: "Mohammed Arshad",
   alternateName: ["Arshad"],
   url: siteUrl,
-  image: `${siteUrl}/avat.png`,
+  image: `${siteUrl}/avat.webp`,
   jobTitle: "Frontend-Focused Full Stack Developer",
   description:
     "Software Developer specializing in building modern, responsive, and user-friendly web applications.",
