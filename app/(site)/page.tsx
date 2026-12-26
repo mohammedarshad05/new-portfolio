@@ -4,6 +4,7 @@ import { ProjectsShowcase } from "@/lib/components/ProjectsShowcase";
 import { CareerTimeline } from "@/lib/components/CareerTimeline";
 import { StackPanel } from "@/lib/components/StackPanel";
 import { Terminal } from "@/lib/components/Terminal";
+import { Thanks } from "@/lib/components/Thanks";
 
 export const metadata: Metadata = {
   title: { absolute: "Mohammed Arshad — Frontend-Focused Full Stack Developer" },
@@ -24,6 +25,9 @@ export default function Home() {
       </StackPanel>
       <StackPanel>
         <Terminal />
+      </StackPanel>
+      <StackPanel>
+        <Thanks />
       </StackPanel>
     </>
   );
