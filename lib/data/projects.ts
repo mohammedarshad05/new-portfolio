@@ -20,7 +20,7 @@ export const projects: Project[] = [
     longDescription:
       "Modern, responsive web application designed and built for NOOR-E-KHAAK. Features elegant typography, smooth scrolling interactions, product storytelling highlighting pure Ayurvedic ingredients (Multani Mitti, Kasturi Manjal, and Red Sandalwood), and direct communication channels.",
     tech: ["Next.js", "React", "TypeScript", "Tailwind CSS"],
-    live: "https://noor-e-khaak.vercel.app/",
+    live: "https://noorekhaak.pages.dev/",
     github: null,
     image: "/noor-e-khaak.webp",
     gif: "/gif/new-gif.gif",

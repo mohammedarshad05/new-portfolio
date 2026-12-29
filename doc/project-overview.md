@@ -44,7 +44,7 @@ My home page brings together three major sections:
 2. **Featured Projects Showcase (`lib/components/ProjectsShowcase/index.tsx`)**
    * A 3D interactive laptop built purely with CSS and Framer Motion.
    * As the visitor scrolls down my page, the laptop lid opens up, the screen turns on, and displays my project preview.
-   * Features my project **NOOR-E-KHAAK** ([https://noor-e-khaak.vercel.app/](https://noor-e-khaak.vercel.app/)).
+   * Features my project **NOOR-E-KHAAK** ([https://noorekhaak.pages.dev/](https://noorekhaak.pages.dev/)).
 3. **Interactive Terminal (`lib/components/Terminal/index.tsx`)**
    * A simulated command-line window at the bottom of my home page.
    * Visitors can type real commands like `help`, `about`, `projects`, `skills`, `contact`, and `whoami`.
